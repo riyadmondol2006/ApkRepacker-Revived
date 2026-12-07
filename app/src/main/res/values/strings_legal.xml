@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Licenses & legal notices screen (legal/LicensesFragment, legal/LicenseTextFragment). The license
+     and notice texts themselves stay in their original language and are never translated. -->
+<resources>
+    <string name="legal_title">Licenses &amp; legal notices</string>
+    <string name="legal_search_hint">Search components and licenses</string>
+    <string name="legal_show_full_license">Show Full License</string>
+    <string name="legal_show_full_license_named">Show Full License: %s</string>
+    <string name="legal_show_full_license_for">Show the full text of the %1$s for %2$s</string>
+    <string name="legal_show_notice">Show Notice</string>
+    <string name="legal_show_notice_named">Show Notice: %s</string>
+    <string name="legal_website">Website</string>
+    <string name="legal_source">Source</string>
+    <string name="legal_app_source">App Source Code</string>
+    <string name="legal_third_party_source">Third-party Source Code</string>
+    <string name="legal_version">Version %s</string>
+    <string name="legal_license_label">License: %s</string>
+    <string name="legal_licenses_label">Licenses: %s</string>
+    <string name="legal_modified">Changes in this app: %s</string>
+    <string name="legal_section_title">%1$s (%2$d)</string>
+    <string name="legal_section_library">Libraries</string>
+    <string name="legal_section_library_desc">Libraries built into the app, including the libraries they depend on.</string>
+    <string name="legal_section_source">Source code from other projects</string>
+    <string name="legal_section_source_desc">Code from other open source projects that was copied into this app, often adapted.</string>
+    <string name="legal_section_native">Native components</string>
+    <string name="legal_section_native_desc">Prebuilt programs and native libraries, and the code compiled into them.</string>
+    <string name="legal_section_asset">Icons, fonts and other assets</string>
+    <string name="legal_section_asset_desc">Images, icons, fonts, keys and data files made by others.</string>
+    <string name="legal_section_toolchain">Code added by the build tools</string>
+    <string name="legal_section_toolchain_desc">Runtime code that the compilers put into the app, such as the backported Java library and the Rust standard library.</string>
+    <string name="legal_no_results">No component or license matches “%s”.</string>
+    <string name="legal_load_failed">The license information could not be read: %s</string>
+    <string name="legal_copy_text">Copy text</string>
+    <string name="legal_text_copied">Text copied</string>
+    <string name="legal_source_offer_title">Source code</string>
+    <string name="legal_source_offer">The complete source code of this version of the app is published on GitHub (App Source Code, above). The release page of every version (%1$s) also carries the source code of the third-party components distributed with it, including every component licensed under the GPL, LGPL or MPL.\n\nWritten offer: for at least three years after this version was last distributed, anyone who has a copy of it can ask for the complete corresponding source code of any component licensed under the GNU GPL or LGPL, at no charge beyond the cost of delivering it, by opening an issue at %2$s.</string>
+
+    <string name="about_legal">Licenses &amp; legal notices</string>
+    <string name="about_sub_legal">Free software under the GNU GPL v3, with ABSOLUTELY NO WARRANTY. Full license texts of all components.</string>
+</resources>

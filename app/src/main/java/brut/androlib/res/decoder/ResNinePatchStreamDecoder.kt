@@ -1,4 +1,12 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on Apktool (brut.* classes, Android ports), https://github.com/iBotPeaches/Apktool
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: reimplemented in Kotlin for Android (android.graphics and Android XML parsers instead of desktop APIs).
+ * The changes are recorded in the git history of this repository.
+ */
+/*
  *  Copyright (C) 2010 Ryszard Wiśniewski <brut.alll@gmail.com>
  *  Copyright (C) 2010 Connor Tumbleson <connor.tumbleson@gmail.com>
  *

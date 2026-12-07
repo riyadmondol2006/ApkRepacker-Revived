@@ -75,7 +75,6 @@
     <string name="cannt_open_directory">Не удалось открыть папку</string>
     <string name="cannt_open_file">У вас нет приложений, которые могут открыть этот тип файла.</string>
     <string name="about_title">О приложении</string>
-    <string name="about_source_licenses">Лицензии</string>
     <string name="about_website">Открыть сайт</string>
     <string name="about_git_hub">Открыть GitHub</string>
     <string name="about_email">Отправить письмо</string>

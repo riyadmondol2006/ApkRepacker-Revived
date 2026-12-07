@@ -21,14 +21,12 @@
 -dontobfuscate
 #-dontshrink
 -keep class com.unnamed.b.atv.**{*;}
-#-keep class sun1.security.**
 -keep public class com.riyadm.apkrepacker.ui.projectview.FolderHolder
 -keep public class com.riyadm.apkrepacker.ui.projectview.FolderHolder$TreeItem
 -keepclassmembers class com.riyadm.apkrepacker.ui.projectview.FolderHolder{
 public *;
 private *;
 }
--keep class sun1.security.x509.**{*;}
 -keep class com.android.apksig.**{*;}
 -keep class com.google.common.**{*;}
 -keep class com.android.tools.smali.**{*;}
@@ -58,7 +56,7 @@ private *;
 -dontwarn org.apache.commons.text.**
 
 # The JKS key store implementation is only reached by name through JksSupport.
--keep class sun1.security.provider.** { *; }
+-keep class com.riyadm.apkrepacker.signing.JavaKeyStoreSpi { <init>(); }
 
 # NativeScan.scan is called from libpatchscan.so (JNI): its class and method names must stay.
 -keep class com.riyadm.patchengine.NativeScan { native <methods>; }

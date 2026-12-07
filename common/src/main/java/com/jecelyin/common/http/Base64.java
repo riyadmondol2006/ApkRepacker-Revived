@@ -1,3 +1,11 @@
+/*
+ * Apk Repacker Revived third-party notice:
+ * Based on Android Open Source Project utility classes, https://source.android.com/
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: trimmed; the editor utilities were converted to Kotlin.
+ * The changes are recorded in the git history of this repository.
+ */
 package com.jecelyin.common.http;
 
 import com.jecelyin.common.utils.DLog;

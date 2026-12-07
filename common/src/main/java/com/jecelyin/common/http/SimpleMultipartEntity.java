@@ -1,3 +1,10 @@
+/*
+ * Apk Repacker Revived third-party notice:
+ * Based on HockeySDK for Android (SimpleMultipartEntity), https://github.com/bitstadium/HockeySDK-Android
+ * Licensed under the MIT License. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Any changes made for ApkRepacker and Apk Repacker Revived are recorded in the git history.
+ */
 package com.jecelyin.common.http;
 
 import java.io.ByteArrayOutputStream;

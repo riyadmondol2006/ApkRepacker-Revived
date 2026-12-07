@@ -1,4 +1,14 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on CWAC Pager (ArrayPagerAdapter), https://github.com/commonsguy/cwac-pager
+ * Copyright notices of that project:
+ *   Copyright (C) 2011 The Android Open Source Project
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: reformatted and moved to AndroidX.
+ * The changes are recorded in the git history of this repository.
+ */
+/*
  * Copyright (C) 2018 Tran Le Duy
  *
  * This program is free software: you can redistribute it and/or modify

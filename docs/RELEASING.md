@@ -83,7 +83,13 @@ Open the **Actions** tab. The *Build and release* run takes roughly 5 to 10 minu
 containing:
 
 * `ApkRepackerRevived-v<version>.apk`: the signed APK
-* notes with the commit, the APK's SHA-256 and the commits since the previous version
+* `ApkRepackerRevived-v<version>-THIRD_PARTY_NOTICES.txt`: the copyright notices, NOTICE files and
+  full license texts of every third-party component in the APK
+* `ApkRepackerRevived-v<version>-third-party-sources.zip`: the source code of those components (the
+  `-sources.jar` of every Maven module, the Rust crates of `libpatchscan.so` and `third_party/sources/`)
+* **Source code** archives of the tagged commit (added by GitHub): the app's own source
+* notes with the commit, the APK's SHA-256, the commits since the previous version, and where the
+  license and source code are
 
 Releases are named after the version only: `v<version>` (for example `v1.0.6`). Each push to
 `main` publishes the next patch version automatically (`v1.0.6`, `v1.0.7`, ...), so you never edit
@@ -110,6 +116,19 @@ A `versionName` with `beta`, `alpha` or `rc` (for example `1.1.0-beta1`) is used
 with no automatic bump: it is published as a *pre-release*, and each push replaces it until you change
 the name again.
 
+## Licenses and source code
+
+The app is licensed under the GPL-3.0 and contains many third-party components, so every release has
+to carry their notices and offer their source code. The workflow does this by itself, from the
+catalog in [`third_party/`](../third_party/README.md):
+
+* The build fails if a dependency, jar or native library in the APK has no license entry there, so
+  add the entry together with any new dependency.
+* The app shows every notice and full license text under About > Licenses & legal notices, with a
+  link to this release's source code.
+* When you post the APK somewhere else (the Telegram channel, a forum), put the link to its GitHub
+  release next to it, so the source code is offered wherever the APK is.
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -119,6 +138,7 @@ the name again.
 | `Cannot recover key` | `SIGNING_KEY_PASSWORD` (or the alias) is wrong. |
 | `Resource not accessible by integration` when publishing | **Settings** → **Actions** → **General** → *Workflow permissions* → **Read and write permissions**. |
 | No run starts after a push | The push wasn't to `main`, or Actions are disabled under **Settings** → **Actions**. |
+| `Third-party notices are incomplete` | A dependency, jar or native library has no entry in `third_party/components.json`. The error lists them; see [third_party/README.md](../third_party/README.md). |
 
 ## Building a signed release on your own computer
 

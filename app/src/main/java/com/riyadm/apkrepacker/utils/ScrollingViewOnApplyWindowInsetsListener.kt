@@ -1,3 +1,11 @@
+/*
+ * Apk Repacker Revived third-party notice:
+ * Based on AndroidFastScroll sample (ScrollingViewOnApplyWindowInsetsListener), https://github.com/zhanghai/AndroidFastScroll
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed to keep the view's own padding.
+ * The changes are recorded in the git history of this repository.
+ */
 package com.riyadm.apkrepacker.utils
 
 /*

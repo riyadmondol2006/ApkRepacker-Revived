@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legal_title">Лицензии и правовая информация</string>
+    <string name="legal_search_hint">Поиск компонентов и лицензий</string>
+    <string name="legal_show_full_license">Показать полный текст лицензии</string>
+    <string name="legal_show_full_license_named">Показать полный текст лицензии: %s</string>
+    <string name="legal_show_full_license_for">Показать полный текст лицензии %1$s для %2$s</string>
+    <string name="legal_show_notice">Показать уведомление</string>
+    <string name="legal_show_notice_named">Показать уведомление: %s</string>
+    <string name="legal_website">Сайт</string>
+    <string name="legal_source">Исходный код</string>
+    <string name="legal_app_source">Исходный код приложения</string>
+    <string name="legal_third_party_source">Исходный код сторонних компонентов</string>
+    <string name="legal_version">Версия %s</string>
+    <string name="legal_license_label">Лицензия: %s</string>
+    <string name="legal_licenses_label">Лицензии: %s</string>
+    <string name="legal_modified">Изменения в этом приложении: %s</string>
+    <string name="legal_section_title">%1$s (%2$d)</string>
+    <string name="legal_section_library">Библиотеки</string>
+    <string name="legal_section_library_desc">Библиотеки, встроенные в приложение, включая библиотеки, от которых они зависят.</string>
+    <string name="legal_section_source">Исходный код других проектов</string>
+    <string name="legal_section_source_desc">Код из других проектов с открытым исходным кодом, скопированный в приложение и часто доработанный.</string>
+    <string name="legal_section_native">Нативные компоненты</string>
+    <string name="legal_section_native_desc">Готовые программы и нативные библиотеки, а также код, скомпилированный в них.</string>
+    <string name="legal_section_asset">Значки, шрифты и другие ресурсы</string>
+    <string name="legal_section_asset_desc">Изображения, значки, шрифты, ключи и файлы данных, созданные другими авторами.</string>
+    <string name="legal_section_toolchain">Код, добавленный инструментами сборки</string>
+    <string name="legal_section_toolchain_desc">Код времени выполнения, который компиляторы добавляют в приложение, например перенесённая библиотека Java и стандартная библиотека Rust.</string>
+    <string name="legal_no_results">Нет компонентов или лицензий, соответствующих «%s».</string>
+    <string name="legal_load_failed">Не удалось прочитать информацию о лицензиях: %s</string>
+    <string name="legal_copy_text">Копировать текст</string>
+    <string name="legal_text_copied">Текст скопирован</string>
+    <string name="legal_source_offer_title">Исходный код</string>
+    <string name="legal_source_offer">Полный исходный код этой версии приложения опубликован на GitHub (кнопка «Исходный код приложения» выше). На странице каждого выпуска (%1$s) также размещён исходный код сторонних компонентов, распространяемых вместе с ним, включая все компоненты под лицензиями GPL, LGPL и MPL.\n\nПисьменное предложение: в течение как минимум трёх лет после последнего распространения этой версии любой, у кого есть её копия, может запросить полный соответствующий исходный код любого компонента под лицензией GNU GPL или LGPL — бесплатно, кроме расходов на его передачу, — открыв запрос (issue) по адресу %2$s.</string>
+
+    <string name="about_legal">Лицензии и правовая информация</string>
+    <string name="about_sub_legal">Свободная программа под лицензией GNU GPL v3, БЕЗ КАКИХ-ЛИБО ГАРАНТИЙ. Полные тексты лицензий всех компонентов.</string>
+</resources>

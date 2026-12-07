@@ -8,9 +8,7 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.chip.Chip
 import com.riyadm.apkrepacker.R
 import com.riyadm.apkrepacker.databinding.FragmentBatchRenameBinding
-import com.riyadm.apkrepacker.ui.filemanager.batch.BatchRenameProcessor
-import com.riyadm.apkrepacker.ui.filemanager.batch.VariableConfig
-import com.riyadm.apkrepacker.ui.filemanager.batch.VariableMatcher
+import com.riyadm.apkrepacker.ui.filemanager.rename.RenamePattern
 
 /** Batch rename form: a filename pattern with insertable variables, find & replace and numbering. */
 class BatchRenameFragment : Fragment() {
@@ -36,15 +34,10 @@ class BatchRenameFragment : Fragment() {
 
     private fun addVariableChips() {
         val b = binding ?: return
-        val config = VariableConfig.builder()
-            .setContext(requireContext())
-            .withNumberingStartAt(numberingStart())
-            .build()
-        for (variable in VariableMatcher(config).getAll()) {
+        for (token in RenamePattern.Token.entries) {
             val chip = layoutInflater.inflate(R.layout.item_variable_chip_e, b.patternHelp, false) as Chip
-            chip.text = variable.describe()
-            val token = variable.pattern()
-            chip.setOnClickListener { insertIntoPattern(token) }
+            chip.text = "${token.text} - ${getString(token.label)}"
+            chip.setOnClickListener { insertIntoPattern(token.text) }
             b.patternHelp.addView(chip)
         }
     }
@@ -58,19 +51,16 @@ class BatchRenameFragment : Fragment() {
 
     private fun numberingStart(): Int = binding?.numberingStart?.text?.toString()?.toIntOrNull() ?: 0
 
-    fun createProcessor(): BatchRenameProcessor? {
+    fun createProcessor(): RenamePattern? {
         val b = binding ?: return null
         val pattern = b.pattern.text?.toString().orEmpty()
         val replaceText = b.replaceText.text?.toString().orEmpty()
         if (pattern.isEmpty() && replaceText.isEmpty()) return null
 
         val replaceWith = b.replaceWith.text?.toString().orEmpty()
-        val processor = BatchRenameProcessor(
-            pattern,
-            VariableConfig.builder().withNumberingStartAt(numberingStart()).build()
-        )
+        val processor = RenamePattern(pattern, numberingStart())
         if (replaceText.isNotEmpty()) {
-            processor.replaceText(replaceText, replaceWith, b.cbRegex.isChecked)
+            processor.replace(replaceText, replaceWith, b.cbRegex.isChecked)
         }
         return processor
     }

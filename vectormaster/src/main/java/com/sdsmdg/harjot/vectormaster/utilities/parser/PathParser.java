@@ -1,3 +1,14 @@
+/*
+ * Apk Repacker Revived third-party notice:
+ * Based on svg-android parser (Larva Labs) with Apache Batik number parser, https://code.google.com/archive/p/svg-android/
+ * Copyright notices of that project:
+ *   Copyright 2011 Larva Labs LLC and Google, Inc.
+ *   Changes Copyright 2011 Google Inc.
+ *   Apache Batik Copyright 1999-2007 The Apache Software Foundation
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Any changes made for ApkRepacker and Apk Repacker Revived are recorded in the git history.
+ */
 package com.sdsmdg.harjot.vectormaster.utilities.parser;
 
 import android.graphics.Path;

@@ -7,6 +7,22 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// The commit this build is made from (GitHub Actions sets GITHUB_SHA), or "" outside a git checkout.
+String sourceCommit() {
+    String sha = providers.environmentVariable('GITHUB_SHA').orNull
+    if (!sha) {
+        try {
+            sha = providers.exec {
+                commandLine 'git', '-C', rootDir.absolutePath, 'rev-parse', 'HEAD'
+                ignoreExitValue = true
+            }.standardOutput.asText.get().trim()
+        } catch (Exception ignored) {
+            sha = ''
+        }
+    }
+    return sha ==~ /[0-9a-f]{40}/ ? sha : ''
+}
+
 android {
     namespace = 'com.riyadm.apkrepacker'
     compileSdk = rootProject.ext.compileSdkVersion
@@ -28,6 +44,10 @@ android {
 
         // Shown in decode/build logs and written to apktool.yml.
         buildConfigField "String", "APKTOOL_VERSION", "\"${libs.versions.apktool.get()}\""
+        // Where the Licenses screen points for this build's exact source code: the release tag
+        // (CI passes the version), else the commit it was built from.
+        buildConfigField "String", "RELEASE_TAG", "\"${project.hasProperty('appVersionName') ? 'v' + project.property('appVersionName') : ''}\""
+        buildConfigField "String", "SOURCE_COMMIT", "\"${sourceCommit()}\""
     }
 
     // Release signing comes from the environment only, so no key ever lives in the repository:
@@ -238,7 +258,7 @@ abstract class CargoBuildPatchScan extends DefaultTask {
         return null
     }
 
-    private static int compareVersions(String a, String b) {
+    static int compareVersions(String a, String b) {
         List<Integer> x = a.findAll(/\d+/)*.toInteger(), y = b.findAll(/\d+/)*.toInteger()
         for (int i = 0; i < Math.max(x.size(), y.size()); i++) {
             int c = (i < x.size() ? x[i] : 0) <=> (i < y.size() ? y[i] : 0)
@@ -266,6 +286,343 @@ tasks.matching { it.name ==~ /merge\w*JniLibFolders/ }.configureEach {
     dependsOn cargoBuildPatchScan
 }
 
+/*
+ * Licenses & legal notices. The in-app screen (legal/LicensesFragment) reads assets/third_party/,
+ * which this task generates from the repository's third_party/ catalog: components.json plus the
+ * complete license and notice texts (third_party/README.md explains the format).
+ *
+ * The task fails the build when the APK would contain something the catalog does not cover: a
+ * Maven module of the variant's runtime classpath or of the core library desugaring configuration,
+ * a jar in libs/ or a prebuilt native library in src/main/jniLibs. A new dependency therefore
+ * can't ship without its license. Versions of Maven components come from the resolved graph, so
+ * they are always the ones actually packaged. It also writes THIRD_PARTY_NOTICES.txt (every
+ * notice and full license text in one file) for the GitHub release.
+ */
+abstract class GenerateThirdPartyNotices extends DefaultTask {
+    @InputFile
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract RegularFileProperty getCatalog()
+
+    // third_party/: the license and notice texts the catalog refers to.
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getCatalogDir()
+
+    // The app's own license (LICENSE.md at the repository root).
+    @InputFile
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract RegularFileProperty getProjectLicense()
+
+    @Input
+    abstract Property<ResolvedComponentResult> getRuntimeGraph()
+
+    @Input
+    abstract Property<ResolvedComponentResult> getDesugarGraph()
+
+    // Prebuilt files packaged into the APK; each must match a catalog entry's "files".
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getBundledFiles()
+
+    @Internal
+    abstract DirectoryProperty getRepositoryRoot()
+
+    @OutputDirectory
+    abstract DirectoryProperty getAssetsDir()
+
+    @OutputFile
+    abstract RegularFileProperty getNoticesFile()
+
+    @TaskAction
+    void generate() {
+        File root = repositoryRoot.get().asFile
+        File catalogRoot = catalogDir.get().asFile
+        Map catalogJson = new groovy.json.JsonSlurper().parse(catalog.get().asFile) as Map
+        List<Map> components = (catalogJson.components as List<Map>)
+        List<String> problems = []
+
+        // Every external module the variant packages, with the version that was resolved.
+        Map<String, String> resolved = new TreeMap<>()
+        [runtimeGraph.get(), desugarGraph.get()].each { ResolvedComponentResult graph ->
+            Set<ResolvedComponentResult> seen = new HashSet<>()
+            Deque<ResolvedComponentResult> queue = new ArrayDeque<>([graph])
+            while (!queue.isEmpty()) {
+                ResolvedComponentResult component = queue.poll()
+                if (!seen.add(component)) continue
+                // Platforms (BOMs) only align versions: they contain no code and ship nothing.
+                boolean platform = component.variants.any { variant ->
+                    def key = variant.attributes.keySet().find { it.name == 'org.gradle.category' }
+                    key != null && variant.attributes.getAttribute(key)?.toString() in ['platform', 'enforced-platform']
+                }
+                if (component.id instanceof ModuleComponentIdentifier && !platform) {
+                    ModuleComponentIdentifier id = component.id as ModuleComponentIdentifier
+                    resolved.put("${id.group}:${id.module}".toString(), id.version)
+                }
+                component.dependencies.each { dependency ->
+                    if (dependency instanceof ResolvedDependencyResult) {
+                        queue.add((dependency as ResolvedDependencyResult).selected)
+                    }
+                }
+            }
+        }
+
+        Map<String, Map<String, String>> versionsByComponent = new LinkedHashMap<>()
+        resolved.each { module, version ->
+            List<Map> owners = components.findAll { c -> (c.modules ?: []).any { pattern -> globMatches(pattern as String, module) } }
+            if (owners.isEmpty()) {
+                problems << "Maven module $module:$version has no entry in third_party/components.json".toString()
+            } else if (owners.size() > 1) {
+                problems << "Maven module $module is claimed by several entries: ${owners*.id}".toString()
+            } else {
+                versionsByComponent.computeIfAbsent(owners[0].id as String) { new TreeMap<String, String>() }.put(module, version)
+            }
+        }
+
+        bundledFiles.files.findAll { it.isFile() }.each { File file ->
+            String path = root.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/' as char)
+            if (!components.any { c -> (c.files ?: []).any { pattern -> globMatches(pattern as String, path) } }) {
+                problems << "Bundled file $path has no entry (\"files\") in third_party/components.json".toString()
+            }
+        }
+
+        List<Map> shipped = []
+        components.each { Map c ->
+            ['id', 'name', 'kind', 'licenses'].each { key ->
+                if (!c[key]) problems << "Entry ${c.id ?: c.name ?: '?'} lacks \"$key\"".toString()
+            }
+            List<String> texts = ((c.licenses ?: []) as List<Map>).collect { it.file as String } + ((c.notices ?: []) as List<Map>).collect { it.file as String }
+            texts.each { if (!new File(catalogRoot, it).isFile()) problems << "Entry ${c.id}: missing file third_party/$it".toString() }
+            ((c.files ?: []) as List<String>).each { pattern ->
+                if (!pattern.startsWith('build/') && !anyFileMatches(root, pattern)) {
+                    problems << "Entry ${c.id}: \"files\" pattern $pattern matches nothing in the repository".toString()
+                }
+            }
+            boolean hasModules = !(c.modules ?: []).isEmpty()
+            if (c.inApp == false) return
+            if (hasModules && !versionsByComponent.containsKey(c.id)) {
+                logger.warn("w: third_party/components.json: ${c.id} lists Maven modules none of which this variant packages; it is left out of the app")
+                return
+            }
+            Map entry = new LinkedHashMap(c)
+            ['modules', 'files', 'crates', 'evidence', 'inApp'].each { entry.remove(it) }
+            if (hasModules) entry.version = versionOf(c.modules as List<String>, versionsByComponent[c.id])
+            entry.licenses = (c.licenses as List<Map>).collect { [spdx: it.spdx, name: it.name, file: it.file] }
+            entry.notices = ((c.notices ?: []) as List<Map>).collect { [name: it.name, file: it.file] }
+            entry.remove('sourceArchives')
+            shipped << entry
+        }
+        if (!problems.isEmpty()) {
+            throw new GradleException("Third-party notices are incomplete (see third_party/README.md):\n  - " + problems.join("\n  - "))
+        }
+
+        Map project = new LinkedHashMap(catalogJson.project as Map)
+        project.license = [spdx: (project.license as Map).spdx, name: (project.license as Map).name, file: 'project/LICENSE.txt']
+
+        File out = new File(assetsDir.get().asFile, 'third_party')
+        out.deleteDir()
+        out.mkdirs()
+        new File(out, 'project').mkdirs()
+        java.nio.file.Files.copy(projectLicense.get().asFile.toPath(), new File(out, 'project/LICENSE.txt').toPath())
+        shipped.collectMany { e -> ((e.licenses + e.notices) as List<Map>).collect { it.file as String } }.unique().each { String rel ->
+            File target = new File(out, rel)
+            target.parentFile.mkdirs()
+            java.nio.file.Files.copy(new File(catalogRoot, rel).toPath(), target.toPath())
+        }
+        new File(out, 'index.json').setText(groovy.json.JsonOutput.toJson([formatVersion: 1, project: project, components: shipped]), 'UTF-8')
+
+        // One plain-text file with everything, for the release page: every component with its
+        // copyright lines and NOTICE files, then each distinct license text once.
+        StringBuilder text = new StringBuilder()
+        String rule = '=' * 78
+        Map<String, String> licenseIds = new LinkedHashMap<>()
+        shipped.each { e -> (e.licenses as List<Map>).each { l -> licenseIds.computeIfAbsent(l.file as String) { "[L${licenseIds.size() + 1}]".toString() } } }
+        text << "${project.name}\n${(project.copyright as List).join('\n')}\n\n${project.notice}\n"
+        if (project.modified) text << "\n${project.modified}\n"
+        text << "\nThe complete text of the ${project.license.name} is at the end of this file.\n\n"
+        text << "THIRD-PARTY COMPONENTS (${shipped.size()})\n"
+        shipped.sort { a, b -> (a.kind <=> b.kind) ?: ((a.name as String).toLowerCase() <=> (b.name as String).toLowerCase()) }.each { e ->
+            text << "\n$rule\n${e.name}${e.version ? ' ' + e.version : ''}  [${e.kind}]\n"
+            if (e.url) text << "${e.url}\n"
+            if (e.sourceUrl && e.sourceUrl != e.url) text << "Source: ${e.sourceUrl}\n"
+            ((e.copyright ?: []) as List).each { text << "$it\n" }
+            text << "License: ${(e.licenses as List<Map>).collect { "${it.name} ${licenseIds[it.file as String]}" }.join(' / ')}\n"
+            ['licenseNote', 'modified', 'obligations'].each { key -> if (e[key]) text << "\n${e[key]}\n" }
+            (e.notices as List<Map>).each { n -> text << "\n--- ${n.name} ---\n${new File(catalogRoot, n.file as String).getText('UTF-8')}\n" }
+        }
+        text << "\n$rule\nLICENSE TEXTS\n"
+        licenseIds.each { file, id ->
+            String names = shipped.collectMany { e -> (e.licenses as List<Map>).findAll { it.file == file }*.name }.unique().join(' / ')
+            text << "\n$rule\n$id $names\n$rule\n${new File(catalogRoot, file).getText('UTF-8')}\n"
+        }
+        text << "\n$rule\n${project.name}: ${project.license.name}\n$rule\n${projectLicense.get().asFile.getText('UTF-8')}"
+        noticesFile.get().asFile.setText(text.toString(), 'UTF-8')
+        logger.lifecycle("Third-party notices: ${shipped.size()} components, ${resolved.size()} Maven modules checked")
+    }
+
+    // The version of the component's first listed module, then any other versions with their module names:
+    // "33.7.2-android (failureaccess 1.0.3)".
+    static String versionOf(List<String> patterns, Map<String, String> modules) {
+        def ordered = modules.entrySet().sort { e -> patterns.findIndexOf { globMatches(it, e.key) } }
+        String main = ordered.first().value
+        List<String> others = ordered.findAll { it.value != main }
+            .groupBy { it.value }
+            .collect { version, entries -> "${entries.collect { it.key.substring(it.key.indexOf(':') + 1) }.join(', ')} ${version}".toString() }
+        return others ? "$main (${others.join('; ')})".toString() : main
+    }
+
+    // "*" matches within one path segment (or one coordinate part), "**" across segments.
+    static boolean globMatches(String pattern, String value) {
+        StringBuilder regex = new StringBuilder()
+        for (int i = 0; i < pattern.length(); i++) {
+            char ch = pattern.charAt(i)
+            if (ch == '*' as char) {
+                if (i + 1 < pattern.length() && pattern.charAt(i + 1) == '*' as char) {
+                    regex << '.*'
+                    i++
+                } else {
+                    regex << '[^/:]*'
+                }
+            } else {
+                regex << java.util.regex.Pattern.quote(String.valueOf(ch))
+            }
+        }
+        return value ==~ regex.toString()
+    }
+
+    static boolean anyFileMatches(File root, String pattern) {
+        // Fast path for plain paths; otherwise walk the fixed prefix of the pattern.
+        if (!pattern.contains('*')) return new File(root, pattern).exists()
+        String prefix = pattern.substring(0, pattern.indexOf('*'))
+        File base = new File(root, prefix.contains('/') ? prefix.substring(0, prefix.lastIndexOf('/')) : '.')
+        if (!base.exists()) return false
+        boolean found = false
+        java.nio.file.Files.walk(base.toPath()).withCloseable { stream ->
+            found = stream.anyMatch { p ->
+                java.nio.file.Files.isRegularFile(p) &&
+                    globMatches(pattern, root.toPath().relativize(p).toString().replace(File.separatorChar, '/' as char))
+            }
+        }
+        return found
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def notices = tasks.register("generate${variant.name.capitalize()}ThirdPartyNotices", GenerateThirdPartyNotices) {
+            description = "Generates the ${variant.name} app's legal notices from third_party/ and checks every packaged component has one."
+            catalog = rootProject.layout.projectDirectory.file('third_party/components.json')
+            catalogDir = rootProject.layout.projectDirectory.dir('third_party')
+            projectLicense = rootProject.layout.projectDirectory.file('LICENSE.md')
+            runtimeGraph = variant.runtimeConfiguration.incoming.resolutionResult.rootComponent
+            desugarGraph = configurations.named('coreLibraryDesugaring').flatMap { it.incoming.resolutionResult.rootComponent }
+            bundledFiles.from(fileTree('libs') { include '**/*.jar' }, fileTree('src/main/jniLibs') { include '**/*.so' })
+            repositoryRoot = rootProject.layout.projectDirectory
+            assetsDir = layout.buildDirectory.dir("generated/thirdPartyNotices/${variant.name}/assets")
+            noticesFile = layout.buildDirectory.file("outputs/thirdPartyNotices/${variant.name}/THIRD_PARTY_NOTICES.txt")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(notices) { it.assetsDir }
+    }
+}
+
+/*
+ * The source code of every third-party Maven module the release APK contains (runtime classpath and
+ * desugared JDK library), for the GitHub release next to the APK, so the corresponding source of all
+ * GPL/LGPL/MPL code is offered from the same place as the binary (docs/RELEASING.md). Modules that
+ * publish no sources jar are listed in README.txt with their upstream source location from the
+ * catalog. It resolves artifacts through the dependency handler at execution time, so it can't be
+ * stored in the configuration cache; the release workflow runs it on its own.
+ */
+def collectThirdPartySources = tasks.register('collectThirdPartySources') {
+    description = 'Downloads the -sources.jar of every third-party module in the release APK into build/outputs/thirdPartySources.'
+    notCompatibleWithConfigurationCache('resolves source artifacts with project.dependencies at execution time')
+    def outDir = layout.buildDirectory.dir('outputs/thirdPartySources/sources')
+    def catalogFile = rootProject.file('third_party/components.json')
+    outputs.dir(outDir)
+    outputs.upToDateWhen { false }
+    doLast {
+        File out = outDir.get().asFile
+        out.deleteDir()
+        out.mkdirs()
+        List<ModuleComponentIdentifier> modules = []
+        ['releaseRuntimeClasspath', 'coreLibraryDesugaring'].each { name ->
+            configurations.getByName(name).incoming.resolutionResult.allComponents.each { component ->
+                if (component.id instanceof ModuleComponentIdentifier) modules << (component.id as ModuleComponentIdentifier)
+            }
+        }
+        modules = modules.unique { "${it.group}:${it.module}:${it.version}" }.sort { "${it.group}:${it.module}" }
+        def result = dependencies.createArtifactResolutionQuery()
+            .forComponents(modules)
+            .withArtifacts(JvmLibrary, SourcesArtifact)
+            .execute()
+        Map<String, File> found = [:]
+        result.resolvedComponents.each { component ->
+            component.getArtifacts(SourcesArtifact).each { artifact ->
+                if (artifact instanceof ResolvedArtifactResult) {
+                    def id = component.id as ModuleComponentIdentifier
+                    File target = new File(out, "maven/${id.group}/${artifact.file.name}")
+                    target.parentFile.mkdirs()
+                    java.nio.file.Files.copy(artifact.file.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    found["${id.group}:${id.module}".toString()] = target
+                }
+            }
+        }
+        List<Map> catalog = new groovy.json.JsonSlurper().parse(catalogFile).components as List<Map>
+        StringBuilder readme = new StringBuilder()
+        readme << "Source code of the third-party components in Apk Repacker Revived ${android.defaultConfig.versionName}.\n\n"
+        readme << "The app's own source code is the \"Source code\" archive of the same GitHub release (or the git tag).\n"
+        readme << "Licenses and notices of every component: THIRD_PARTY_NOTICES.txt (also in the app, under About > Licenses & legal notices).\n\n"
+        readme << "Maven modules (sources jars are in maven/<group>/):\n"
+        modules.each { id ->
+            String key = "${id.group}:${id.module}"
+            Map owner = catalog.find { c -> (c.modules ?: []).any { p -> key ==~ (p as String).replace('.', '\\.').replace('*', '[^:]*') } }
+            String where = found[key] ? "maven/${id.group}/${found[key].name}" :
+                owner == null ? 'a platform (BOM) that only aligns versions; it contains no code' :
+                "no sources jar published; source: ${owner.sourceUrl ?: owner.url}"
+            readme << "  ${key}:${id.version}  ->  ${where}\n"
+        }
+        // Upstream source archives the catalog pins for components without a sources jar (for example
+        // the desugared JDK library, which is GPL-2.0 and whose Maven artifact has no sources jar).
+        readme << "\nSource archives (archives/):\n"
+        catalog.findAll { c -> c.inApp != false }.each { c ->
+            ((c.sourceArchives ?: []) as List<Map>).each { Map archive ->
+                // googlesource serves single files base64-encoded (?format=TEXT): store them decoded.
+                boolean base64 = (archive.file as String).endsWith('.b64')
+                File target = new File(out, "archives/${(archive.file as String).replaceAll(/\.b64$/, '')}")
+                target.parentFile.mkdirs()
+                byte[] data = null
+                for (int attempt = 1; data == null; attempt++) {
+                    try {
+                        def connection = new URL(archive.url as String).openConnection()
+                        connection.connectTimeout = 30000
+                        connection.readTimeout = 120000
+                        data = connection.inputStream.withCloseable { it.bytes }
+                    } catch (IOException e) {
+                        // gitiles builds archives on the fly and sometimes answers 503.
+                        if (attempt == 4) throw new GradleException("Can't download ${archive.url}: ${e.message}", e)
+                        logger.warn("w: ${archive.url}: ${e.message}, retrying")
+                        Thread.sleep(5000L * attempt)
+                    }
+                }
+                target.bytes = base64 ? Base64.mimeDecoder.decode(data) : data
+                String sha256 = java.security.MessageDigest.getInstance('SHA-256').digest(target.bytes).encodeHex().toString()
+                if (archive.sha256 && archive.sha256 != sha256) {
+                    // The commit pins the content; GitHub may still recompress an archive one day.
+                    logger.warn("w: ${archive.url} has SHA-256 $sha256, not the ${archive.sha256} recorded in third_party/components.json")
+                }
+                readme << "  archives/${target.name.with { (archive.file as String).replaceAll(/\.b64$/, '') }}: ${c.name}\n      from ${archive.url}\n"
+                if (archive.what) readme << "      ${archive.what}\n"
+            }
+        }
+        readme << "\nOther components (prebuilt jars, native code, copied source code, assets):\n"
+        catalog.findAll { c -> c.inApp != false && !(c.modules) }.sort { it.name.toLowerCase() }.each { c ->
+            readme << "  ${c.name}${c.version ? ' ' + c.version : ''}: ${c.sourceUrl ?: c.url ?: 'in the app source code archive'}\n"
+        }
+        new File(out, 'README.txt').setText(readme.toString(), 'UTF-8')
+        int missing = modules.count { !found["${it.group}:${it.module}".toString()] }
+        logger.lifecycle("Third-party sources: ${found.size()} sources jars, ${missing} modules without one (listed in README.txt)")
+    }
+}
+
 // ARSCLib (AntiSplit) without its desktop-only parts: the Android framework tables and its own
 // copies of android.* / org.xmlpull.* classes, which the device already provides. See libs/arsclib.
 def arscLibJar = tasks.register('arscLibJar', Jar) {
@@ -276,11 +633,23 @@ def arscLibJar = tasks.register('arscLibJar', Jar) {
     destinationDirectory = layout.buildDirectory.dir('arsclib')
 }
 
+// The editor's ANTLR lexers and parsers (libs/lexer/README.md) without the JSON grammar, which had
+// no license; the app generates its own from src/main/antlr/JSON.g4.
+def lexerJar = tasks.register('lexerJar', Jar) {
+    from(zipTree(file('libs/lexer/lexer.jar'))) {
+        exclude 'com/a4455jkjh/lexer/JSON*'
+    }
+    archiveFileName = 'lexer-android.jar'
+    destinationDirectory = layout.buildDirectory.dir('lexer')
+}
+
 dependencies {
     coreLibraryDesugaring libs.desugar.jdk.libs.nio
 
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation files(arscLibJar)
+    implementation files(lexerJar)
+    implementation libs.antlr4.runtime
     // apktool 3 (decode/build). Android ships org.xmlpull.v1 itself.
     implementation(libs.apktool.lib) {
         exclude group: 'xmlpull', module: 'xmlpull'
@@ -330,7 +699,6 @@ dependencies {
     implementation libs.glide
     implementation libs.fastscroll
     implementation libs.systemuihelper
-    implementation libs.licensesdialog
     implementation libs.jetbrains.annotations
     implementation libs.universal.image.loader
 

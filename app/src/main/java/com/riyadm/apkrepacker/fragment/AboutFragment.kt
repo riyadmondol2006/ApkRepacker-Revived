@@ -20,7 +20,7 @@ import com.riyadm.apkrepacker.databinding.CardAboutChannelBinding
 import com.riyadm.apkrepacker.databinding.CardAboutHeaderBinding
 import com.riyadm.apkrepacker.databinding.FragmentAboutBinding
 import com.riyadm.apkrepacker.databinding.ItemAboutLinkBinding
-import com.riyadm.apkrepacker.fragment.dialogs.LicensesDialogFragment
+import com.riyadm.apkrepacker.legal.LicensesFragment
 import com.riyadm.apkrepacker.ui.motion.pressSpring
 import com.riyadm.apkrepacker.ui.motion.springIn
 import com.riyadm.apkrepacker.ui.preferences.showBackIfOverlay
@@ -98,7 +98,7 @@ class AboutFragment : Fragment() {
         )
         fill(
             ui.groupLegal,
-            listOf(Link(R.drawable.ic_copyring, R.string.about_source_licenses) { LicensesDialogFragment.show(this) }),
+            listOf(Link(R.drawable.ic_copyring, R.string.about_legal, R.string.about_sub_legal) { LicensesFragment.show(this) }),
         )
     }
 
@@ -140,6 +140,7 @@ class AboutFragment : Fragment() {
             row.aboutRowTitle.setText(link.title)
             (link.subtitleText ?: link.subtitle?.let(::getString))?.let {
                 row.aboutRowSubtitle.text = it
+                row.aboutRowSubtitle.maxLines = 3
                 row.aboutRowSubtitle.visibility = View.VISIBLE
             }
             row.aboutRow.shapeAppearanceModel = rowShape(first = index == 0, last = index == links.lastIndex)

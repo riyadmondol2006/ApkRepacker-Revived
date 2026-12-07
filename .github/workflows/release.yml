@@ -99,8 +99,9 @@ jobs:
       # cargoBuildPatchScan Gradle task. The runner has rustup and NDKs but not the Android targets.
       - name: Set up Rust for Android
         run: |
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-          rustup show active-toolchain
+          # native/patchscan/rust-toolchain.toml pins the Rust release (its standard library is
+          # compiled into the APK and listed in third_party/) and the three Android targets.
+          (cd native/patchscan && (rustup toolchain install || rustup show) && rustup show active-toolchain)
           # The Gradle task links with the NDK's clang. Use the variable's NDK if it is a real one,
           # else the newest NDK the image has.
           if [ ! -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" ]; then
@@ -208,6 +209,25 @@ jobs:
           fi
           unzip -l "$APK_SRC" 'lib/*'
 
+      # Every release carries the source of what the APK contains, next to the APK itself: the app's
+      # own source is the release's "Source code" archive (the tag); this adds the -sources.jar of
+      # every third-party Maven module and the vendored Rust crates of libpatchscan.so, so the
+      # corresponding source of all GPL/LGPL/MPL components is offered from the same place.
+      - name: Collect the third-party source code
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          ./gradlew --no-daemon --no-configuration-cache :app:collectThirdPartySources \
+            -PappVersionName="$VERSION_NAME" -PskipRust=true
+          SOURCES=app/build/outputs/thirdPartySources/sources
+          (cd native/patchscan && cargo vendor --locked "$GITHUB_WORKSPACE/$SOURCES/rust-crates" > /dev/null)
+          # Windows-only crates (about 90 MB) are build dependencies on Windows hosts; none of them is
+          # compiled into the Android library.
+          rm -rf "$SOURCES"/rust-crates/windows* "$SOURCES"/rust-crates/winapi*
+          cp -r third_party/sources "$SOURCES/prebuilt" 2>/dev/null || true
+          cp app/build/outputs/thirdPartyNotices/release/THIRD_PARTY_NOTICES.txt "$SOURCES/"
+          du -sh "$SOURCES"
+
       - name: Name the release and collect the files
         id: meta
         env:
@@ -219,9 +239,15 @@ jobs:
           APK_SRC=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
           APK="ApkRepackerRevived-v${SAFE_VERSION}.apk"
           cp "$APK_SRC" "$APK"
+          NOTICES="ApkRepackerRevived-v${SAFE_VERSION}-THIRD_PARTY_NOTICES.txt"
+          cp app/build/outputs/thirdPartyNotices/release/THIRD_PARTY_NOTICES.txt "$NOTICES"
+          SOURCES="ApkRepackerRevived-v${SAFE_VERSION}-third-party-sources.zip"
+          (cd app/build/outputs/thirdPartySources/sources && zip -qr -X "$GITHUB_WORKSPACE/$SOURCES" .)
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "notices=$NOTICES" >> "$GITHUB_OUTPUT"
+          echo "sources=$SOURCES" >> "$GITHUB_OUTPUT"
           # A plain number (1.0.4) is a stable release; beta/alpha/rc is a pre-release.
           case "$VERSION_NAME" in
             *beta*|*alpha*|*rc*|*RC*) echo "channel=--prerelease" >> "$GITHUB_OUTPUT" ;;
@@ -238,6 +264,8 @@ jobs:
       - name: Write the release notes
         env:
           APK: ${{ steps.meta.outputs.apk }}
+          NOTICES: ${{ steps.meta.outputs.notices }}
+          SOURCES: ${{ steps.meta.outputs.sources }}
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           # Changes since the previous version (not since an earlier build of this same version).
@@ -253,6 +281,14 @@ jobs:
             else
               git log -n 20 --no-merges --pretty='- %s (%h)'
             fi
+            echo
+            # Plain paragraphs, not "- " items: the app's update dialog shows the "- " lines as changes.
+            echo "### License and source code"
+            echo "Apk Repacker Revived is free software under the GNU General Public License v3 and comes with ABSOLUTELY NO WARRANTY."
+            echo
+            echo "Source code of this version: the **Source code** archives below (tag \`$TAG\`)."
+            echo "Source code of the third-party components in the APK: \`$SOURCES\`."
+            echo "Licenses, copyright and notices of every component: \`$NOTICES\`, and in the app under About > Licenses & legal notices."
           } > release-notes.md
 
       - name: Publish the release
@@ -260,12 +296,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
           APK: ${{ steps.meta.outputs.apk }}
+          NOTICES: ${{ steps.meta.outputs.notices }}
+          SOURCES: ${{ steps.meta.outputs.sources }}
           VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           CHANNEL: ${{ steps.meta.outputs.channel }}
         run: |
           # The same version again (a re-run of this commit, or a fixed beta/rc name): replace it.
           gh release delete "$TAG" --cleanup-tag --yes > /dev/null 2>&1 || true
-          gh release create "$TAG" "$APK" \
+          gh release create "$TAG" "$APK" "$NOTICES" "$SOURCES" \
             --title "Apk Repacker Revived $VERSION_NAME" \
             --notes-file release-notes.md \
             --target "$GITHUB_SHA" \

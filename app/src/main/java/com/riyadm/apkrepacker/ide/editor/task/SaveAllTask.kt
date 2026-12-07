@@ -1,4 +1,12 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on C/C++ N-IDE lib-n-ide editor code (Tran Le Duy), https://github.com/tranleduy2000/c_cpp_compiler
+ * Licensed under the GNU General Public License, version 3 or later. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: moved to other packages, converted to Kotlin and changed.
+ * The changes are recorded in the git history of this repository.
+ */
+/*
  * Copyright (C) 2018 Tran Le Duy
  *
  * This program is free software: you can redistribute it and/or modify

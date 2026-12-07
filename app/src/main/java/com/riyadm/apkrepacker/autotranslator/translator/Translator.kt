@@ -1,188 +1,98 @@
 package com.riyadm.apkrepacker.autotranslator.translator
 
-import com.google.gson.JsonArray
 import com.google.gson.JsonParser
-import com.riyadm.apkrepacker.autotranslator.browser.WebBrowser
 import com.riyadm.apkrepacker.utils.common.DLog
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
-import java.util.Objects
 
+/**
+ * Machine translation of string resources through Google Translate's public `translate_a/single`
+ * endpoint (client=gtx, JSON answer with dj=1), into the language [target] (a Google language code).
+ * Blocking network calls: use off the main thread.
+ */
+open class Translator(private val target: String?) {
 
-open class Translator(target: String?) {
-
-    private val browser: WebBrowser
-    private val START_URL = "https://translate.google.com/"
-    private val translateUrl = "https://translate.google.com/translate_a/single?client=gtx&dt=t&dj=1&ie=UTF-8&sl=auto&tl="
-    private val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36"
-
-    // This is a temporary var
-    private var jsonIndex = 0
-
-    private val targetLangCode: String?
-
-    init {
-        this.browser = WebBrowser(USER_AGENT)
-        this.targetLangCode = target
-    }
-
-    protected open fun encodeToUrl(str: String?): String? {
-        return try {
-            URLEncoder.encode(str, "UTF-8")
-        } catch (e: Exception) {
-            str
-        }
-    }
-
-    //translating item
+    /**
+     * Translates every item in one request: the texts are sent one per line and the answer is
+     * split at the line breaks again. Items keep a null translation when the request fails.
+     */
     fun translate(items: List<TranslateItem>) {
-        // Concat the string
-        val queryBuf = StringBuilder()
-        for (item in items) {
-            queryBuf.append(item.originValue)
-            queryBuf.append('\n')
+        if (items.isEmpty()) return
+        val joined = items.joinToString("\n") { it.originValue.orEmpty() }
+        val result = request(joined) ?: return
+        if (items.size == 1) {
+            items[0].translatedValue = fixFormatSpecifiers(result)
+            return
         }
-        queryBuf.deleteCharAt(queryBuf.length - 1)
-        val contentToTranslate = queryBuf.toString()
-
-        val url = translateUrl + targetLangCode + "&q=" + encodeToUrl(contentToTranslate)
-        // String url = "https://translate.google.com/translate_a/single?client=webapp&sl=auto&tl="
-        //         + targetLangCode + "&hl=en&dt=bd&dt=ex&dt=ld&dt=md&dt=qca&dt=rw&dt=rm&dt=ss&dt=t&otf=1&ssel=0&tsel=0&kc=1&tk="
-        //       + encodeToUrl(getToken(tkk, contentToTranslate)) + "&q=" + encodeToUrl(contentToTranslate);
-        DLog.d("url=%s", url)
-
-        //create browser and translate strings from google translator and get translated json content
-        val content = browser.get(url, START_URL)
-
-        // Succeed
-        if (content != null)
-        // if (content != null && content.startsWith("[[[\"") && (position = content.lastIndexOf("]")) != -1) {
-            parseContent(content, items)
-        //  }
-        DLog.d(String.format("content=%s", content))
+        val lines = result.split('\n')
+        items.forEachIndexed { index, item ->
+            lines.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { item.translatedValue = fixFormatSpecifiers(it) }
+        }
     }
 
-    fun translate(value: String?): String? {
-        var translated: String? = null
-        val url = translateUrl + targetLangCode + "&q=" + encodeToUrl(value)
+    /** The translation of [value], or null when the request fails. */
+    fun translate(value: String?): String? = request(value.orEmpty())?.let(::fixFormatSpecifiers)
+
+    protected open fun encodeToUrl(str: String?): String? = URLEncoder.encode(str.orEmpty(), "UTF-8")
+
+    /** The translated text: the "trans" parts of all "sentences" of the answer, in order. */
+    private fun request(text: String): String? {
+        val url = ENDPOINT + "&tl=" + encodeToUrl(target) + "&q=" + encodeToUrl(text)
         DLog.d("url=%s", url)
-
-        //create browser and translate strings from google translator and get translated json content
-        val content = browser.get(url, START_URL)
-
-        // Succeed
-        if (content != null) {
-            @Suppress("DEPRECATION")
-            val jsonParser = JsonParser()
-            @Suppress("DEPRECATION")
-            val element = jsonParser.parse(content)
-            val sentences = element.asJsonObject.get("sentences").asJsonArray
-            translated = checkIsFormattedValue(Objects.requireNonNull(extractAllValueFromJson(sentences))!!)
+        val body = try {
+            get(url)
+        } catch (e: IOException) {
+            DLog.e("Translator", e)
+            return null
         }
-        return translated
+        return try {
+            val sentences = JsonParser.parseString(body).asJsonObject.getAsJsonArray("sentences") ?: return null
+            sentences.joinToString("") { sentence ->
+                sentence.asJsonObject.get("trans")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
+            }.ifEmpty { null }
+        } catch (e: RuntimeException) {
+            DLog.e("Translator", e)
+            null
+        }
     }
 
-    // Parse the content and save result to items
-    private fun parseContent(jsonResponse: String, items: List<TranslateItem>) {
+    private fun get(url: String): String {
+        val connection = URL(url).openConnection() as HttpURLConnection
         try {
-            @Suppress("DEPRECATION")
-            val jsonParser = JsonParser()
-            @Suppress("DEPRECATION")
-            val element = jsonParser.parse(jsonResponse)
-            val sentences = element.asJsonObject.get("sentences").asJsonArray
-            // Only one item, all the translation content should save to it
-            if (items.size == 1) {
-                items[0].translatedValue = checkIsFormattedValue(Objects.requireNonNull(extractAllValueFromJson(sentences))!!)
-                DLog.d("DEBUG", items[0].originValue + " ---> " + items[0].translatedValue)
-            } else {
-                this.jsonIndex = 0
-                for (item in items) {
-                    item.translatedValue = checkIsFormattedValue(Objects.requireNonNull(extractOneItemFromJson(sentences))!!)
-                    DLog.d("DEBUG", String.format("translated: %s ---> %1s", item.originValue, item.translatedValue))
-                }
-                /*for (int i = 0; i < items.size(); i++) {
-                    TranslateItem item = items.get(i);
-                    item.translatedValue = checkIsFormattedValue(Objects.requireNonNull(extractOneItemFromJson(values)));
-                    DLog.d("DEBUG", String.format("translated: %s ---> %1s", item.originValue, item.translatedValue));
-                }*/
+            connection.connectTimeout = TIMEOUT_MS
+            connection.readTimeout = TIMEOUT_MS
+            connection.setRequestProperty("User-Agent", USER_AGENT)
+            connection.setRequestProperty("Referer", REFERER)
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("Google Translate answered ${connection.responseCode}")
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            connection.disconnect()
         }
     }
 
-    private fun checkIsFormattedValue(inputString: String): String {
-        return if (inputString.contains("%") || inputString.contains("$"))
-            inputString.replace("%\\s{0,2}(\\d)\\s{0,2}\\$\\s{0,2}([dDsSдДсС])".toRegex(), "%$1\\$$2")
-                .replace("%\\s{0,2}(\\d|\\w)".toRegex(), "%$1")
-                .replace("%\\s{0,2}([dDдД])".toRegex(), "%d")
-                .replace("%\\s{0,2}([sSсС])".toRegex(), "%s")
-                .replace("%\\s{0,2}([dDдД])".toRegex(), "\\\$d")
-                .replace("%\\s{0,2}([sSсС])".toRegex(), "\\\$s")
-                .replace("([a-zA-Za-яА-Я:/.,])%(\\d|\\w)".toRegex(), "$1 %$2")
-        else
-            inputString
+    /**
+     * Machine translation mangles Android format specifiers ("% 1 $ s", "%С" in Cyrillic, ...):
+     * this puts them back together.
+     */
+    private fun fixFormatSpecifiers(text: String): String {
+        if (!text.contains('%') && !text.contains('$')) return text
+        return text.replace("%\\s{0,2}(\\d)\\s{0,2}\\$\\s{0,2}([dDsSдДсС])".toRegex(), "%$1\\$$2")
+            .replace("%\\s{0,2}(\\d|\\w)".toRegex(), "%$1")
+            .replace("%\\s{0,2}([dDдД])".toRegex(), "%d")
+            .replace("%\\s{0,2}([sSсС])".toRegex(), "%s")
+            .replace("%\\s{0,2}([dDдД])".toRegex(), "\\\$d")
+            .replace("%\\s{0,2}([sSсС])".toRegex(), "\\\$s")
+            .replace("([a-zA-Za-яА-Я:/.,])%(\\d|\\w)".toRegex(), "$1 %$2")
     }
 
-    // In Json, one item may be splited into several arrays
-    // jsonIndex will be used
-    private fun extractOneItemFromJson(values: JsonArray): String? {
-        val sb = StringBuilder()
-        while (jsonIndex < values.size()) {
-            val element1 = values.get(jsonIndex++)
-            val curVal: String? = element1.asJsonObject.get("trans").asString
-            if (curVal == null) {
-                break
-            }
-
-            sb.append(curVal)
-            if (curVal.endsWith("\n")) {
-                sb.deleteCharAt(sb.length - 1)
-                break
-            }
-        }
-        if (sb.length > 0) {
-            return sb.toString()
-        }
-
-        return null
-    }
-
-    private fun extractAllValueFromJson(values: JsonArray): String? {
-        val sb = StringBuilder()
-        var jsonIndex = 0
-
-        if (values.size() > 0) {
-            while (jsonIndex < values.size()) {
-                val element = values.get(jsonIndex++)
-                val curVal: String? = element.asJsonObject.get("trans").asString
-                if (curVal == null) {
-                    break
-                }
-                sb.append(curVal)
-            }
-            if (sb.length > 0) {
-                return sb.toString()
-            }
-
-        }
-        return null
-    }
-
-    companion object {
-        private fun decodeChar(c1: Char, c2: Char): Char {
-            val i1 = hex2Int(c1)
-            val i2 = hex2Int(c2)
-            return (i1 * 16 + i2).toChar()
-        }
-
-        private fun hex2Int(c: Char): Int {
-            return if (c >= '0' && c <= '9') {
-                c - '0'
-            } else if (c >= 'a' && c <= 'f') {
-                c - 'a' + 10
-            } else {
-                c - 'A' + 10
-            }
-        }
+    private companion object {
+        const val ENDPOINT = "https://translate.google.com/translate_a/single?client=gtx&dt=t&dj=1&ie=UTF-8&sl=auto"
+        const val REFERER = "https://translate.google.com/"
+        const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36"
+        const val TIMEOUT_MS = 15_000
     }
 }

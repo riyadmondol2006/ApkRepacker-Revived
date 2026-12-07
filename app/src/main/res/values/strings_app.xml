@@ -1,42 +1,6 @@
 <resources>
     <string name="app_name" translatable="false">Apk Repacker Revived</string>
 
-    <string name="about_licenses_html_style_light" translatable="false">
-        body {
-            background: white;
-            color: black;
-            font-family: sans-serif;
-            margin: 0;
-            overflow-wrap: break-word;
-            padding: 12px;
-        }
-        pre {
-            background: #eeeeee;
-            padding: 12px;
-            white-space: pre-wrap;
-        }
-        a, a:link, a:visited, a:hover, a:focus, a:active {
-            color: #4eaff5;
-        }
-    </string>
-    <string name="about_licenses_html_style_dark" translatable="false">
-        body {
-            background: #424242;
-            color: white;
-            font-family: sans-serif;
-            margin: 0;
-            overflow-wrap: break-word;
-            padding: 12px;
-        }
-        pre {
-            background: #303030;
-            padding: 12px;
-            white-space: pre-wrap;
-        }
-        a, a:link, a:visited, a:hover, a:focus, a:active {
-            color: #4eaff5;
-        }
-    </string>
 
     <string name="title_activity_about">About</string>
     <string name="about_version">Version: %s (%s)</string>
@@ -115,7 +79,6 @@
     <string name="cannt_open_directory">Can`t open directory</string>
     <string name="cannt_open_file">You do not have any apps that can open this type of file.</string>
     <string name="about_title">About App</string>
-    <string name="about_source_licenses">Licenses</string>
     <string name="about_website">Open Website</string>
     <string name="about_git_hub">Open GitHub</string>
     <string name="about_email">Send Email</string>

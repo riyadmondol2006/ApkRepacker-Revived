@@ -1,4 +1,12 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on ModPE IDE (Light Team Software) fast scroller, https://github.com/massivemadness/Squircle-CE
+ * Licensed under the GNU General Public License, version 3 or later. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: moved to another package and adapted to this editor view.
+ * The changes are recorded in the git history of this repository.
+ */
+/*
  * Copyright (C) 2018 Light Team Software
  *
  * This file is part of ModPE IDE.

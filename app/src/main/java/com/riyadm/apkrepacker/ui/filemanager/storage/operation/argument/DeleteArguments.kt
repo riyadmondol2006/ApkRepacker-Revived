@@ -1,4 +1,16 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on Dir file manager (based on OI File Manager), https://github.com/veniosg/Dir
+ * Copyright notices of that project:
+ *   Copyright (C) 2007-2014 OpenIntents.org
+ *   Copyright (C) 2012 OpenIntents.org
+ *   Copyright (C) 2007-2008 OpenIntents.org
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: moved to other packages, converted to Kotlin and changed.
+ * The changes are recorded in the git history of this repository.
+ */
+/*
  * Copyright (C) 2018 George Venios
  *
  * Licensed under the Apache License, Version 2.0 (the "License");

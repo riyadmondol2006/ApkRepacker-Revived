@@ -114,7 +114,7 @@ object UpdateChecker {
     private fun changesOf(body: String): String {
         val lines = body.lines()
         val start = lines.indexOfFirst { it.trim().startsWith("### Changes") }
-        val changes = if (start >= 0) lines.drop(start + 1) else lines
+        val changes = if (start >= 0) lines.drop(start + 1).takeWhile { !it.trim().startsWith("#") } else lines
         return changes
             .map { it.trim() }
             .filter { it.startsWith("- ") }

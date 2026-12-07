@@ -1,0 +1,7 @@
+# The Rust release libpatchscan.so is built with. It is pinned so that the Rust standard library
+# compiled into the APK is exactly the one third_party/components.json describes (its version and
+# the crates it contains). When you raise it, update the rust-std* entries there.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"]

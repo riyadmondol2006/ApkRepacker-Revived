@@ -1,3 +1,14 @@
+/*
+ * Apk Repacker Revived third-party notice:
+ * Based on 920 Text Editor (com.jecelyin editor and common code), https://github.com/jecelyin/920-text-editor-v2
+ * Copyright notices of that project:
+ *   Copyright (C) 2016 Jecelyin Peng <jecelyin@gmail.com>
+ *   Copyright 2018 Mr Duy
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin (most files) and changed.
+ * The changes are recorded in the git history of this repository.
+ */
 package com.riyadm.apkrepacker.ui.filemanager
 
 import android.content.res.ColorStateList

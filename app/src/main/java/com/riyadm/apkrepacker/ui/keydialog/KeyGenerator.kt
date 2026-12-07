@@ -1,32 +1,15 @@
 package com.riyadm.apkrepacker.ui.keydialog
 
 import android.util.Base64
-import sun1.security.x509.AlgorithmId
-import sun1.security.x509.CertificateAlgorithmId
-import sun1.security.x509.CertificateExtensions
-import sun1.security.x509.CertificateIssuerName
-import sun1.security.x509.CertificateSerialNumber
-import sun1.security.x509.CertificateSubjectName
-import sun1.security.x509.CertificateValidity
-import sun1.security.x509.CertificateVersion
-import sun1.security.x509.CertificateX509Key
-import sun1.security.x509.KeyIdentifier
-import sun1.security.x509.PrivateKeyUsageExtension
-import sun1.security.x509.SubjectKeyIdentifierExtension
-import sun1.security.x509.X500Name
-import sun1.security.x509.X509CertImpl
-import sun1.security.x509.X509CertInfo
+import com.riyadm.apkrepacker.signing.SelfSignedCertificate
 import java.io.File
-import java.io.IOException
+import java.math.BigInteger
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
-import java.security.PublicKey
 import java.security.SecureRandom
-import java.security.cert.CertificateEncodingException
 import java.security.cert.X509Certificate
 import java.util.Date
-import java.util.Random
 import java.util.concurrent.TimeUnit
 
 /** Parameters of a new signing key. [type] indexes R.array.key_format: JKS, PKCS12, BKS, pk8 + x509.pem. */
@@ -60,47 +43,25 @@ object KeyGenerator {
     /** Slow (RSA key pair generation): call off the main thread. */
     @Throws(Exception::class)
     fun generate(params: KeyParams) {
+        val random = SecureRandom()
         val generator = KeyPairGenerator.getInstance("RSA")
-        generator.initialize(params.keySize, SecureRandom.getInstance("SHA1PRNG"))
+        generator.initialize(params.keySize, random)
         val pair = generator.generateKeyPair()
 
         val start = Date()
         val end = Date(start.time + TimeUnit.DAYS.toMillis(params.years * 365))
-        val subject = X500Name(
-            params.commonName, params.organizationUnit, params.organizationName,
-            params.localityName, params.stateName, params.country,
+        val subject = SelfSignedCertificate.Name(
+            commonName = params.commonName,
+            organizationalUnit = params.organizationUnit,
+            organization = params.organizationName,
+            locality = params.localityName,
+            state = params.stateName,
+            country = params.country,
         )
-        val extensions = CertificateExtensions().apply {
-            set("SubjectKeyIdentifier", SubjectKeyIdentifierExtension(KeyIdentifier(pair.public).identifier))
-            set("PrivateKeyUsage", PrivateKeyUsageExtension(start, end))
-        }
-        val certificate = selfSignedCertificate(pair.private, pair.public, subject, start, end, extensions)
+        // A positive 63-bit serial number.
+        val serial = BigInteger(63, random)
+        val certificate = SelfSignedCertificate.create(pair, subject, start, end, serial, SIGNATURE_ALGORITHM)
         write(pair.private, certificate, params)
-    }
-
-    private fun selfSignedCertificate(
-        privateKey: PrivateKey,
-        publicKey: PublicKey,
-        name: X500Name,
-        from: Date,
-        to: Date,
-        extensions: CertificateExtensions?,
-    ): X509Certificate {
-        try {
-            val info = X509CertInfo().apply {
-                set("version", CertificateVersion(2))
-                set("serialNumber", CertificateSerialNumber(Random().nextInt() and Int.MAX_VALUE))
-                set("algorithmID", CertificateAlgorithmId(AlgorithmId.get(SIGNATURE_ALGORITHM)))
-                set("subject", CertificateSubjectName(name))
-                set("key", CertificateX509Key(publicKey))
-                set("validity", CertificateValidity(from, to))
-                set("issuer", CertificateIssuerName(name))
-                if (extensions != null) set("extensions", extensions)
-            }
-            return X509CertImpl(info).also { it.sign(privateKey, SIGNATURE_ALGORITHM) }
-        } catch (e: IOException) {
-            throw CertificateEncodingException("getSelfCert: " + e.message)
-        }
     }
 
     private fun write(privateKey: PrivateKey, certificate: X509Certificate, params: KeyParams) {

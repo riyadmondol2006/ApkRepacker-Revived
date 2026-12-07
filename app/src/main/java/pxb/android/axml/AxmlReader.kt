@@ -1,4 +1,12 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on axml (Android binary XML/ARSC reader-writer), https://github.com/pxb1988/axml
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
+ * The changes are recorded in the git history of this repository.
+ */
+/*
  * Copyright (c) 2009-2013 Panxiaobo
  * 
  * Licensed under the Apache License, Version 2.0 (the "License");

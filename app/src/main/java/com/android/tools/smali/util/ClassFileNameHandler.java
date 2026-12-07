@@ -1,4 +1,12 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on smali ClassFileNameHandler, https://github.com/google/smali
+ * Licensed under the BSD 3-Clause License. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: changed to produce the same file names with far fewer file system calls.
+ * The changes are recorded in the git history of this repository.
+ */
+/*
  * [The "BSD licence"]
  * Copyright (c) 2010 Ben Gruver (JesusFreke)
  * All rights reserved.

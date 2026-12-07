@@ -1,3 +1,11 @@
+/*
+ * Apk Repacker Revived third-party notice:
+ * Based on Apktool on Android (4455jkjh/Apktool-android), https://github.com/4455jkjh/Apktool-android
+ * Licensed under the GNU General Public License, version 2. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
+ * The changes are recorded in the git history of this repository.
+ */
 package com.riyadm.apkrepacker.utils
 
 import android.app.Activity
@@ -18,9 +26,9 @@ import com.google.common.collect.ImmutableList
 import com.riyadm.apkrepacker.R
 import com.riyadm.apkrepacker.apktool.ApktoolEngine
 import com.riyadm.apkrepacker.apktool.ApktoolLogListener
+import com.riyadm.apkrepacker.signing.PrivateKeys
 import com.riyadm.apkrepacker.ui.preferences.PreferenceHelper
 import org.apache.commons.io.IOUtils
-import sun1.security.pkcs.PKCS8Key
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
@@ -205,7 +213,7 @@ class SignUtil private constructor() {
             appContext = context.applicationContext
             val assets = context.assets
             val st = SignUtil()
-            st.privateKey = assets.open("key/testkey.pk8").use { key -> PKCS8Key().apply { decode(key) } }
+            st.privateKey = assets.open("key/testkey.pk8").use { key -> PrivateKeys.fromPkcs8(key.readBytes()) }
             st.certificate = assets.open("key/testkey.x509.pem").use {
                 CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
             }
@@ -272,7 +280,7 @@ class SignUtil private constructor() {
                 // (or the preferences still point at a custom key's file), the one bundled in the app.
                 val st = try {
                     val signer = SignUtil()
-                    FileInputStream(helper.privateKeyPath).use { key -> signer.privateKey = PKCS8Key().apply { decode(key) } }
+                    FileInputStream(helper.privateKeyPath).use { key -> signer.privateKey = PrivateKeys.fromPkcs8(key.readBytes()) }
                     FileInputStream(helper.certPath).use {
                         signer.certificate = CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
                     }

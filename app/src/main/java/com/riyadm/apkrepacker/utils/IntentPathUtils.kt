@@ -1,4 +1,12 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on Material Files (image viewer, IntentPathUtils), https://github.com/zhanghai/MaterialFiles
+ * Licensed under the GNU General Public License, version 3 or later. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin, moved to ViewPager2 and changed.
+ * The changes are recorded in the git history of this repository.
+ */
+/*
  * Copyright (c) 2019 Hai Zhang <dreaming.in.code.zh@gmail.com>
  * All Rights Reserved.
  */

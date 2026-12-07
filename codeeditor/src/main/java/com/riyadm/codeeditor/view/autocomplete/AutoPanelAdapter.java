@@ -1,8 +1,23 @@
+/*
+ * Apk Repacker Revived third-party notice:
+ * Based on TextWarrior editor view (codeeditor module, via AndroLua+ and Apktool-android), https://sourceforge.net/projects/textwarrior/
+ * Copyright notices of that project:
+ *   Copyright (c) 2011 Tah Wei Hoon.
+ *   Copyright (c) 2013 Tah Wei Hoon.
+ *   Androlua 1.0 Copyright (C) 2011 by Michal Kottman
+ *   Androlua+ 3.0 Copyright (C) 2015-2016 by Nirenr
+ * Licensed under the Apache License, Version 2.0, MIT License, GNU General Public License, version 2. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: moved to another package and changed.
+ * The changes are recorded in the git history of this repository.
+ */
 package com.riyadm.codeeditor.view.autocomplete;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import androidx.appcompat.content.res.AppCompatResources;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -37,6 +52,7 @@ public class AutoPanelAdapter extends BaseAdapter implements Filterable {
     private Flag _abort;
     private DisplayMetrics dm;
     private List<ListItem> listItems;
+    private static final int ICON_SIZE = 128;
     private Bitmap bitmap;
     private Context _context;
     private AutoCompletePanel mAutoComplete;
@@ -49,7 +65,13 @@ public class AutoPanelAdapter extends BaseAdapter implements Filterable {
         _abort = new Flag();
         listItems = new ArrayList<>();
         dm = context.getResources().getDisplayMetrics();
-        bitmap = BitmapFactory.decodeResource(context.getResources(), R.drawable.icon_method);
+        // The icon is a vector drawable: render it at the 128 px size the list was designed for.
+        Drawable icon = AppCompatResources.getDrawable(context, R.drawable.icon_method);
+        bitmap = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888);
+        if (icon != null) {
+            icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE);
+            icon.draw(new Canvas(bitmap));
+        }
     }
 
     public void abort() {

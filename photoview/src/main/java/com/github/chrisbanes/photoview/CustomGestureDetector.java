@@ -1,4 +1,11 @@
 /*
+ * Apk Repacker Revived third-party notice:
+ * Based on PhotoView (Chris Banes), https://github.com/chrisbanes/PhotoView
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Any changes made for ApkRepacker and Apk Repacker Revived are recorded in the git history.
+ */
+/*
  Copyright 2011, 2012 Chris Banes.
  <p/>
  Licensed under the Apache License, Version 2.0 (the "License");

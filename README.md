@@ -148,19 +148,20 @@ dynamic colour.
 
 ## Build from source
 
-You need **JDK 17 or newer**, the Android SDK with an NDK, and Rust
-([rustup](https://rustup.rs)) with the Android targets for the native patch scanner:
-
-```bash
-rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-```
+You need **JDK 17 or newer**, the Android SDK with an NDK, and Rust ([rustup](https://rustup.rs))
+for the native patch scanner. `native/patchscan/rust-toolchain.toml` pins the Rust release and its
+Android targets, so rustup installs them on the first build.
 
 ```bash
 ./gradlew :app:assembleDebug      # debug APK
 ./gradlew :app:assembleRelease    # R8-minified release APK (unsigned unless signing env vars are set)
 ```
 
-APKs are written to `app/build/outputs/apk/`.
+APKs are written to `app/build/outputs/apk/`. A build you make is signed with your own key, so
+uninstall the release version first (or change `applicationId` in `app/build.gradle` to keep both).
+
+Every third-party component needs an entry in [`third_party/`](third_party/README.md): the build
+stops with a list of anything that has none, such as a newly added dependency.
 
 | Tool | Version |
 |---|---|
@@ -169,7 +170,7 @@ APKs are written to `app/build/outputs/apk/`.
 | Kotlin | 2.4.20 |
 | Material Components | 1.14.0 |
 | apktool | 3.0.3 |
-| Rust (native patch scanner) | stable, `regex` + `rayon` |
+| Rust (native patch scanner) | 1.99.1 (pinned), `regex` + `rayon` |
 
 The `app` module is Kotlin only. The other modules are `codeeditor`, `colorpicker`, `common`,
 `expandablerecyclerview`, `photoview` and `vectormaster`.
@@ -218,8 +219,14 @@ pinning and integrity check bypass, and mobile forensics are the main areas of w
 
 Based on the original [ApkRepacker](https://github.com/MrIkso/ApkRepacker) by MrIkso. Split APKs
 are merged with [ARSCLib](https://github.com/REAndroid/ARSCLib) by REAndroid; the idea of an on-device
-merger comes from [AntiSplit-M](https://github.com/AbdurazaaqMohammed/AntiSplit-M). Open source
-libraries are listed under **About → Licenses** in the app.
+merger comes from [AntiSplit-M](https://github.com/AbdurazaaqMohammed/AntiSplit-M). APKs are decoded
+and built with [Apktool](https://github.com/iBotPeaches/Apktool), resources are compiled with
+[ReVanced's aapt2 build](https://github.com/ReVanced/aapt2), and Java is decompiled with
+[jadx](https://github.com/skylot/jadx).
+
+Every third-party library, code file, binary, icon and data file is listed, with its copyright
+notices and the complete license text, under **About → Licenses & legal notices** in the app and in
+[`third_party/`](third_party/README.md).
 
 ## Responsible use
 
@@ -228,4 +235,8 @@ the law and the terms of any app you change.
 
 ## License
 
-[GNU General Public License v3.0](LICENSE.md)
+Apk Repacker Revived is free software under the [GNU General Public License v3.0](LICENSE.md) and
+comes with ABSOLUTELY NO WARRANTY. It is a modified version of ApkRepacker by MrIkso; see
+[NOTICE.md](NOTICE.md) for the copyright and modification notices, and [`third_party/`](third_party/README.md)
+for the licenses of the components it contains. Each GitHub release carries the source code of that
+version and of its third-party components.

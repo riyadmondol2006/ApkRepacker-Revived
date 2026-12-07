@@ -1,3 +1,11 @@
+/*
+ * Apk Repacker Revived third-party notice:
+ * Based on ViewPagerBottomSheet (ViewPagerBottomSheetBehavior), https://github.com/laenger/ViewPagerBottomSheet
+ * Licensed under the Apache License, Version 2.0. The complete license texts are in
+ * third_party/licenses/ and in the app under About > Licenses & legal notices.
+ * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
+ * The changes are recorded in the git history of this repository.
+ */
 package com.riyadm.apkrepacker.view.bottomtabs
 /*
  * Copyright (C) 2015 The Android Open Source Project
@@ -583,8 +591,24 @@ open class ViewPagerBottomSheetBehavior<V : View> : CoordinatorLayout.Behavior<V
         return null
     }
 
+    /**
+     * The page the ViewPager shows: of its page views (decor views excluded), the one whose
+     * horizontal center is closest to the center of the visible area.
+     */
     private fun getCurrentViewWithVP(viewPager: ViewPager): View? {
-        return BottomSheetVPHelper.getCurrentViewWithVP(viewPager)
+        val visibleCenter = viewPager.scrollX + viewPager.width / 2
+        var best: View? = null
+        var bestDistance = Int.MAX_VALUE
+        for (i in 0 until viewPager.childCount) {
+            val child = viewPager.getChildAt(i)
+            if ((child.layoutParams as? ViewPager.LayoutParams)?.isDecor == true || child.visibility == View.GONE) continue
+            val distance = kotlin.math.abs((child.left + child.right) / 2 - visibleCenter)
+            if (distance < bestDistance) {
+                best = child
+                bestDistance = distance
+            }
+        }
+        return best
     }
 
     private fun getCurrentViewWithVP2(viewPager: ViewPager2): View? {
