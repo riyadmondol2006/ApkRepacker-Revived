@@ -2,6 +2,7 @@ package com.riyadm.apkrepacker.fragment
 
 import android.content.pm.ApplicationInfo
 import android.net.Uri
+import android.text.format.Formatter
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
@@ -25,6 +26,7 @@ import com.riyadm.apkrepacker.apktool.ApktoolOptionsStore
 import com.riyadm.apkrepacker.apktool.DecodeOptions
 import com.riyadm.apkrepacker.apktool.ui.ApktoolUiPrefs
 import com.riyadm.apkrepacker.databinding.FragmentAppsBinding
+import com.riyadm.apkrepacker.fragment.dialogs.ApkSignatureDialogFragment
 import com.riyadm.apkrepacker.fragment.dialogs.bottomsheet.AppsOptionsItemDialogFragment
 import com.riyadm.apkrepacker.fragment.dialogs.bottomsheet.DecompileOptionsDialogFragment
 import com.riyadm.apkrepacker.project.ProjectTransfer
@@ -34,9 +36,12 @@ import com.riyadm.apkrepacker.ui.appslist.AppsViewModel
 import com.riyadm.apkrepacker.ui.motion.applyExpressiveMotion
 import com.riyadm.apkrepacker.utils.AppUtils
 import com.riyadm.apkrepacker.utils.FragmentUtils
+import com.riyadm.apkrepacker.utils.InstalledApk
 import com.riyadm.apkrepacker.utils.PackageMeta
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.zhanghai.android.fastscroll.FastScrollerBuilder
 
 class AppsFragment : Fragment(), AppsAdapter.OnItemInteractionListener,
@@ -63,12 +68,20 @@ class AppsFragment : Fragment(), AppsAdapter.OnItemInteractionListener,
     /** Whether the pending save signs the APK. */
     private var pendingSaveSign = true
 
+    /** The package waiting for the "Save APK" file picker (an app installed as one APK). */
+    private var pendingCopyPackage: String? = null
+
     /** AntiSplit save jobs started from this screen, whose results are shown here. */
     private val saveJobs = mutableSetOf<String>()
 
     private val saveApkLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")) { uri ->
             startAntiSplitSave(uri)
+        }
+
+    private val copyApkLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")) { uri ->
+            copyInstalledApk(uri)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +93,7 @@ class AppsFragment : Fragment(), AppsAdapter.OnItemInteractionListener,
             appName = state.getString(STATE_APP_NAME)
             pendingSavePackage = state.getString(STATE_PENDING_SAVE)
             pendingSaveSign = state.getBoolean(STATE_PENDING_SAVE_SIGN, true)
+            pendingCopyPackage = state.getString(STATE_PENDING_COPY)
             state.getStringArrayList(STATE_SAVE_JOBS)?.let { saveJobs.addAll(it) }
         }
     }
@@ -91,6 +105,7 @@ class AppsFragment : Fragment(), AppsAdapter.OnItemInteractionListener,
         outState.putString(STATE_APP_NAME, appName)
         outState.putString(STATE_PENDING_SAVE, pendingSavePackage)
         outState.putBoolean(STATE_PENDING_SAVE_SIGN, pendingSaveSign)
+        outState.putString(STATE_PENDING_COPY, pendingCopyPackage)
         outState.putStringArrayList(STATE_SAVE_JOBS, ArrayList(saveJobs))
     }
 
@@ -266,6 +281,17 @@ class AppsFragment : Fragment(), AppsAdapter.OnItemInteractionListener,
                 val version = app.versionName?.let { "_" + ProjectTransfer.safeName(it) }.orEmpty()
                 saveApkLauncher.launch(AntiSplitUi.apkFileName("$name$version", sign))
             }
+            R.id.save_apk -> {
+                pendingCopyPackage = app.packageName
+                val name = ProjectTransfer.safeName(app.label ?: app.packageName)
+                val version = app.versionName?.let { "_" + ProjectTransfer.safeName(it) }.orEmpty()
+                copyApkLauncher.launch("$name$version.apk")
+            }
+            R.id.signature_info -> try {
+                ApkSignatureDialogFragment.show(childFragmentManager, InstalledApk.baseApk(context, app.packageName))
+            } catch (e: Exception) {
+                Log.e(TAG, "Can't read ${app.packageName}", e)
+            }
             R.id.uninstall_app -> AppUtils.uninstallApp(context, app.packageName)
             R.id.goto_settings_app -> AppUtils.gotoApplicationSettings(context, app.packageName)
         }
@@ -310,6 +336,23 @@ class AppsFragment : Fragment(), AppsAdapter.OnItemInteractionListener,
             android.R.id.content,
             SimpleEditorFragment.TAG,
         )
+    }
+
+    /** Copies the installed APK of the pending app to [uri], the document the user just created. */
+    private fun copyInstalledApk(uri: Uri?) {
+        val packageName = pendingCopyPackage ?: return
+        pendingCopyPackage = null
+        if (uri == null) return
+        val context = requireContext().applicationContext
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { InstalledApk.copyTo(context, packageName, uri) } }
+            result.onSuccess { size ->
+                showMessage(getString(R.string.save_apk_done, Formatter.formatShortFileSize(context, size)))
+            }.onFailure {
+                Log.e(TAG, "Can't save the APK of $packageName", it)
+                showMessage(getString(R.string.save_apk_failed, it.message ?: it.javaClass.simpleName))
+            }
+        }
     }
 
     private fun startAntiSplitSave(uri: Uri?) {
@@ -370,6 +413,7 @@ class AppsFragment : Fragment(), AppsAdapter.OnItemInteractionListener,
         private const val STATE_PENDING_SAVE = "pending_save_package"
         private const val STATE_PENDING_SAVE_SIGN = "pending_save_sign"
         private const val STATE_SAVE_JOBS = "save_jobs"
+        private const val STATE_PENDING_COPY = "pending_copy_package"
 
         @JvmStatic
         fun newInstance(param1: String?, param2: String?): AppsFragment =

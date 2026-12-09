@@ -162,6 +162,12 @@ class SettingsFragment : RevivedPreferenceFragment(),
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (key == PreferenceKeys.KEY_DECODING_FOLDER) updateDecodeFolderSummary()
+        // "Create and use" in the key generator turns custom signing on behind the switch's back.
+        if (key == PreferenceKeys.KEY_USE_CUSTOM_SIGN) {
+            val custom = sharedPreferences?.getBoolean(key, false) == true
+            findPreference<TwoStatePreference>(PreferenceKeys.KEY_USE_CUSTOM_SIGN)?.isChecked = custom
+            findPreference<KeystorePreference>(PreferenceKeys.KEY_KEYSTORE_FILE)?.isVisible = custom
+        }
     }
 
     override fun onDisplayPreferenceDialog(preference: Preference) {

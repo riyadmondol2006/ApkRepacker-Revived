@@ -125,7 +125,7 @@
     <string name="state_name">State Name:</string>
     <string name="country">Country:</string>
     <string name="gen_key_title">Create a key file</string>
-    <string name="gen_key_summary">Touch to create a key file.</string>
+    <string name="gen_key_summary">Make your own signing key on this device: a JKS, PKCS12 or BKS keystore, or a pk8 key with its x509.pem certificate.</string>
     <string name="create_and_use">Create and use</string>
     <!--FilePicker-->
     <string name="toast_sd_card_not_found">SD Card not found!</string>

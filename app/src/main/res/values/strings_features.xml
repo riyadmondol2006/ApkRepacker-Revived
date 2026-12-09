@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Save APK (installed apps), APK signature info, batch rename. -->
+<resources>
+    <string name="save_apk_action">Save APK</string>
+    <string name="save_apk_done">APK saved (%s)</string>
+    <string name="save_apk_failed">Couldn\'t save the APK: %s</string>
+
+    <string name="signature_info_action">Signature info</string>
+    <string name="signature_info_title">APK signature</string>
+    <string name="signature_info_failed">Couldn\'t read the signature: %s</string>
+    <string name="signature_verified">Signature verified</string>
+    <string name="signature_not_verified">Signature not verified</string>
+    <string name="signature_schemes">Schemes</string>
+    <string name="signature_none">none</string>
+    <string name="signature_package">Package</string>
+    <string name="signature_installed_same">Same signer as the app installed on this device, so it installs as an update.</string>
+    <string name="signature_installed_different">Different signer from the app installed on this device: uninstall that app before installing this APK.</string>
+    <string name="signature_installed_none">This app isn\'t installed on this device.</string>
+    <string name="signature_installed_unknown">Couldn\'t compare it with the apps on this device.</string>
+    <string name="signature_signer">Signer %d</string>
+    <string name="signature_subject">Subject</string>
+    <string name="signature_issuer">Issuer</string>
+    <string name="signature_valid">Valid</string>
+    <string name="signature_key">Key</string>
+    <string name="signature_serial">Serial number</string>
+    <string name="signature_errors">Errors</string>
+    <string name="signature_warnings">Warnings</string>
+
+    <plurals name="batch_rename_title">
+        <item quantity="one">Rename %d item</item>
+        <item quantity="other">Rename %d items</item>
+    </plurals>
+    <plurals name="batch_rename_done">
+        <item quantity="one">Renamed %d item</item>
+        <item quantity="other">Renamed %d items</item>
+    </plurals>
+    <string name="batch_rename_failed">Renaming failed, the items keep their old names: %s</string>
+    <string name="batch_rename_failed_file">Can\'t rename %1$s to %2$s</string>
+    <string name="batch_rename_bad_regex">Invalid regular expression: %s</string>
+    <string name="batch_rename_more">…and %d more</string>
+    <string name="batch_rename_empty_name">“%s” would get an empty name</string>
+    <string name="batch_rename_bad_char">“%s” contains a character a file name can\'t have</string>
+    <string name="batch_rename_duplicate">Several items would be named “%s”</string>
+    <string name="batch_rename_exists">“%s” already exists in this folder</string>
+</resources>

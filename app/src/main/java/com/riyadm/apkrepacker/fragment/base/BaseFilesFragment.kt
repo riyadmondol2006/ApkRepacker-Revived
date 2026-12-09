@@ -21,6 +21,7 @@ import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.riyadm.apkrepacker.App
 import com.riyadm.apkrepacker.R
+import com.riyadm.apkrepacker.fragment.BatchRenameFragment
 import com.riyadm.apkrepacker.databinding.BaseFilesFragmentBinding
 import com.riyadm.apkrepacker.databinding.LayoutFilesActionToolbarBinding
 import com.riyadm.apkrepacker.databinding.LayoutFilesPathBarBinding
@@ -171,6 +172,25 @@ abstract class BaseFilesFragment : Fragment(), FileListViewHolder.OnItemClickLis
         }
         refresh()
         renderChrome()
+        listenForBatchRename()
+    }
+
+    /** The batch rename screen reports here when it finishes (see [renameSelection]). */
+    private val batchRenameKey get() = "${BatchRenameFragment.RESULT_KEY}:${javaClass.name}"
+
+    private fun listenForBatchRename() {
+        requireActivity().supportFragmentManager.setFragmentResultListener(batchRenameKey, viewLifecycleOwner) { _, result ->
+            val error = result.getString(BatchRenameFragment.RESULT_ERROR)
+            if (error != null) {
+                snack(getString(R.string.batch_rename_failed, error))
+            } else {
+                val count = result.getInt(BatchRenameFragment.RESULT_COUNT)
+                mAdapter?.clearSelection()
+                renderChrome()
+                refresh()
+                snack(resources.getQuantityString(R.plurals.batch_rename_done, count, count))
+            }
+        }
     }
 
     override fun onResume() {
@@ -333,7 +353,11 @@ abstract class BaseFilesFragment : Fragment(), FileListViewHolder.OnItemClickLis
         when (adapter.getSelectedItemCount()) {
             0 -> Unit
             1 -> panelActions.actionRenameFile(adapter.getSelectedItems().first().file)
-            else -> snack(R.string.files_rename_multiple_unsupported)
+            else -> BatchRenameFragment.show(
+                requireActivity().supportFragmentManager,
+                adapter.getSelectedItems().map { it.file },
+                batchRenameKey,
+            )
         }
     }
 

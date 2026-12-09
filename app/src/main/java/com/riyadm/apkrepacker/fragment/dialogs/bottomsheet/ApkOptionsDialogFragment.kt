@@ -38,6 +38,7 @@ class ApkOptionsDialogFragment : BottomSheetDialogFragment() {
             binding.simpleEditApk,
             binding.installApp,
             binding.signApp,
+            binding.signatureInfo,
             binding.setAsFrameworkApp,
             binding.deleteItem,
         ).forEachIndexed { index, button ->

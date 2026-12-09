@@ -66,6 +66,20 @@
             android:visibility="gone"
             app:icon="@drawable/ic_m3_merge" />
 
+        <!-- Only for apps installed as one APK (split apps use AntiSplit & save). -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/save_apk"
+            style="@style/Widget.Revived.SheetAction"
+            android:text="@string/save_apk_action"
+            android:visibility="gone"
+            app:icon="@drawable/ic_save" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/signature_info"
+            style="@style/Widget.Revived.SheetAction"
+            android:text="@string/signature_info_action"
+            app:icon="@drawable/ic_m3_verified_user" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/goto_settings_app"
             style="@style/Widget.Revived.SheetAction"

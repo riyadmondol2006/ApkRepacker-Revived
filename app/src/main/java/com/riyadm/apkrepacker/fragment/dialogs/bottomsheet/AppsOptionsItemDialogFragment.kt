@@ -9,7 +9,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.riyadm.apkrepacker.databinding.BottomSheetAppsBinding
 import com.riyadm.apkrepacker.ui.motion.springIn
 
-/** Actions for one installed app: decompile, simple edit, AntiSplit (split apps), open in settings, uninstall. */
+/** Actions for one installed app: decompile, simple edit, save its APK (AntiSplit for split apps), open in settings, uninstall. */
 class AppsOptionsItemDialogFragment : BottomSheetDialogFragment() {
 
     /** Set on the first accepted tap: the sheet stays tappable while it animates out. */
@@ -37,7 +37,16 @@ class AppsOptionsItemDialogFragment : BottomSheetDialogFragment() {
         }
         val split = arguments?.getBoolean(ARG_SPLIT) == true
         binding.antisplitSave.visibility = if (split) View.VISIBLE else View.GONE
-        listOfNotNull(binding.decompileApp, binding.simpleEditApk, binding.antisplitSave.takeIf { split }, binding.gotoSettingsApp, binding.uninstallApp)
+        binding.saveApk.visibility = if (split) View.GONE else View.VISIBLE
+        listOfNotNull(
+            binding.decompileApp,
+            binding.simpleEditApk,
+            binding.antisplitSave.takeIf { split },
+            binding.saveApk.takeUnless { split },
+            binding.signatureInfo,
+            binding.gotoSettingsApp,
+            binding.uninstallApp,
+        )
             .forEachIndexed { index, button ->
                 button.setOnClickListener(click)
                 button.springIn(delayMs = index * ACTION_STAGGER_MS, fromScale = 0.94f, fromTranslationY = 24f)

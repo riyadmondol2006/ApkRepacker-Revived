@@ -45,10 +45,16 @@ works without it, only slower for folder export and import (see [Permissions](#p
 - Rebuild with the bundled 16 KB-aligned `aapt2`: debuggable, user-CA network security config, copy
   the original manifest and `META-INF`, no PNG crunch, force.
 - Sign with v1, v2, v3 and v4 signatures, using the built-in key or your own keystore.
+- **Create a signing key** on the phone (Settings > Create a key file): a JKS, PKCS12 or BKS
+  keystore, or a pk8 key with its `x509.pem` certificate, and use it right away.
+- **Signature info** for any APK or installed app: which schemes verify, the signer certificate with
+  its SHA-256 and SHA-1 fingerprints, and whether the APK installs as an update over the app on the
+  device or needs it uninstalled first.
 
 ### Split APK apps and AntiSplit
 - Apps installed as split APKs (a base APK plus configuration splits) are marked **Split** in the
   Installed Apps list.
+- Apps installed as one APK get **Save APK**, which copies the APK wherever you choose.
 - **AntiSplit & save APK** merges the base and every split into one ordinary APK and saves it
   wherever you choose: **signed** (ready to install, with your signing key from Settings) or
   **unsigned** (to sign later with your own key).
@@ -99,7 +105,9 @@ works without it, only slower for folder export and import (see [Permissions](#p
 
 ### Edit in the app
 - A code editor with syntax highlighting, tabs, find and replace (regex), go to line and a symbol bar.
-- File manager with image viewer, copy, move, rename and a project tree.
+- File manager with image viewer, copy, move, rename and a project tree. **Batch rename** several
+  items at once with a pattern (`#` numbering, `%n` name, `%E` extension, size, date, time), find &
+  replace (plain or regex) and a live preview; names can even be swapped between files.
 - Editors for strings, colours and dimens, and project-wide search.
 
 ### Works in the background

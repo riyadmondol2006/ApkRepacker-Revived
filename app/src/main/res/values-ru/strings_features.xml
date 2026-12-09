@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="save_apk_action">Сохранить APK</string>
+    <string name="save_apk_done">APK сохранён (%s)</string>
+    <string name="save_apk_failed">Не удалось сохранить APK: %s</string>
+
+    <string name="signature_info_action">Сведения о подписи</string>
+    <string name="signature_info_title">Подпись APK</string>
+    <string name="signature_info_failed">Не удалось прочитать подпись: %s</string>
+    <string name="signature_verified">Подпись проверена</string>
+    <string name="signature_not_verified">Подпись не прошла проверку</string>
+    <string name="signature_schemes">Схемы</string>
+    <string name="signature_none">нет</string>
+    <string name="signature_package">Пакет</string>
+    <string name="signature_installed_same">Подписано тем же ключом, что и установленное на устройстве приложение, поэтому установится как обновление.</string>
+    <string name="signature_installed_different">Подписано другим ключом, чем установленное на устройстве приложение: удалите его перед установкой этого APK.</string>
+    <string name="signature_installed_none">Это приложение не установлено на устройстве.</string>
+    <string name="signature_installed_unknown">Не удалось сравнить с приложениями на устройстве.</string>
+    <string name="signature_signer">Подписант %d</string>
+    <string name="signature_subject">Субъект</string>
+    <string name="signature_issuer">Издатель</string>
+    <string name="signature_valid">Действителен</string>
+    <string name="signature_key">Ключ</string>
+    <string name="signature_serial">Серийный номер</string>
+    <string name="signature_errors">Ошибки</string>
+    <string name="signature_warnings">Предупреждения</string>
+
+    <plurals name="batch_rename_title">
+        <item quantity="one">Переименовать %d элемент</item>
+        <item quantity="few">Переименовать %d элемента</item>
+        <item quantity="many">Переименовать %d элементов</item>
+        <item quantity="other">Переименовать %d элемента</item>
+    </plurals>
+    <plurals name="batch_rename_done">
+        <item quantity="one">Переименован %d элемент</item>
+        <item quantity="few">Переименовано %d элемента</item>
+        <item quantity="many">Переименовано %d элементов</item>
+        <item quantity="other">Переименовано %d элемента</item>
+    </plurals>
+    <string name="batch_rename_failed">Не удалось переименовать, элементы сохранили прежние имена: %s</string>
+    <string name="batch_rename_failed_file">Не удалось переименовать %1$s в %2$s</string>
+    <string name="batch_rename_bad_regex">Неверное регулярное выражение: %s</string>
+    <string name="batch_rename_more">…и ещё %d</string>
+    <string name="batch_rename_empty_name">«%s» получит пустое имя</string>
+    <string name="batch_rename_bad_char">«%s» содержит символ, недопустимый в имени файла</string>
+    <string name="batch_rename_duplicate">Несколько элементов получат имя «%s»</string>
+    <string name="batch_rename_exists">«%s» уже есть в этой папке</string>
+</resources>

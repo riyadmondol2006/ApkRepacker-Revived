@@ -28,6 +28,7 @@ import com.riyadm.apkrepacker.apktool.ui.DecodeOptionsArgs
 import com.riyadm.apkrepacker.databinding.FragmentFilelistSimpleBinding
 import com.riyadm.apkrepacker.fragment.base.BaseFilesFragment
 import com.riyadm.apkrepacker.fragment.dialogs.ProgressDialogFragment
+import com.riyadm.apkrepacker.fragment.dialogs.ApkSignatureDialogFragment
 import com.riyadm.apkrepacker.fragment.dialogs.bottomsheet.ApkOptionsDialogFragment
 import com.riyadm.apkrepacker.fragment.dialogs.bottomsheet.DecompileOptionsDialogFragment
 import com.riyadm.apkrepacker.project.ProjectTransfer
@@ -314,6 +315,7 @@ class MyFilesFragment : BaseFilesFragment(), ApkOptionsDialogFragment.ItemClickL
                     SignTask(requireContext(), this, signTool).execute(apk)
                 }
             }
+            R.id.signature_info -> ApkSignatureDialogFragment.show(childFragmentManager, apk)
             R.id.set_as_framework_app -> ImportFrameworkTask(requireContext(), this).execute(apk)
             R.id.delete_item -> deleteApk(apk)
         }

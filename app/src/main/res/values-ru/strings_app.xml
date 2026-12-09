@@ -120,7 +120,7 @@
     <string name="state_name">Название штата:</string>
     <string name="country">Страна:</string>
     <string name="gen_key_title">Создать файл ключа</string>
-    <string name="gen_key_summary">Нажмите, чтобы создать файл ключа.</string>
+    <string name="gen_key_summary">Создайте собственный ключ подписи прямо на устройстве: хранилище JKS, PKCS12 или BKS либо ключ pk8 с сертификатом x509.pem.</string>
     <string name="create_and_use">Создать и использовать</string>
     <!--FilePicker-->
     <string name="toast_sd_card_not_found">SD-карта не найдена!</string>

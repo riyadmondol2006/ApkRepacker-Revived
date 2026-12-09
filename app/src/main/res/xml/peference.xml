@@ -177,9 +177,10 @@
             android:key="pref_keystore_file"
             android:summary="@string/signature_file_summary"
             android:title="@string/signature_file" />
-        <!-- <com.riyadm.apkrepacker.ui.keydialog.GenKeystorePreference
-             android:title="@string/gen_key_title"
-             android:key="gen_key"
-             android:summary="@string/gen_key_summary"/>-->
+        <com.riyadm.apkrepacker.ui.keydialog.GenKeystorePreference
+            android:key="gen_key"
+            android:persistent="false"
+            android:summary="@string/gen_key_summary"
+            android:title="@string/gen_key_title" />
     </PreferenceCategory>
 </PreferenceScreen>

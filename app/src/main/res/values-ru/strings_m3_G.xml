@@ -14,7 +14,6 @@
     <string name="files_action_cancel_paste">Очистить буфер</string>
     <string name="files_path_bar">Текущее расположение</string>
     <string name="files_loading">Загрузка файлов</string>
-    <string name="files_rename_multiple_unsupported">Переименование нескольких элементов пока не поддерживается</string>
     <string name="files_copied_to_clipboard">Скопировано</string>
     <string name="files_item_selected">%1$s, выбрано</string>
     <string name="files_empty_hint">Нажмите +, чтобы добавить файлы или папки</string>

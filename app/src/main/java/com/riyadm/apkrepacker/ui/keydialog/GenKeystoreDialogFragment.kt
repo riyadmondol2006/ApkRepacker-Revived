@@ -75,6 +75,11 @@ class GenKeystoreDialogFragment : DialogFragment() {
         ui.format.setOnItemClickListener { _, _, position, _ -> onTypeSelected(ui, position) }
         applyType(ui)
 
+        // A ready-to-use location in the app's own folder, which needs no storage permission.
+        if (ui.path.text.isNullOrEmpty()) ui.path.setText(defaultKeyPath(selectedType))
+        // Google Play asks for keys valid well beyond 2033; 25 years is a common choice.
+        if (ui.date.text.isNullOrEmpty()) ui.date.setText(DEFAULT_VALIDITY_YEARS.toString())
+
         ui.buttonSelectKey.setOnClickListener { pickFile { ui.path.setText(it) } }
         ui.buttonSelectCert.setOnClickListener { pickFile { ui.alias.setText(it) } }
 
@@ -86,7 +91,15 @@ class GenKeystoreDialogFragment : DialogFragment() {
         }
     }
 
+    /** `<app files>/keys/release.<extension>`, the extension matching the key format. */
+    private fun defaultKeyPath(type: Int): String {
+        val dir = requireContext().getExternalFilesDir("keys") ?: java.io.File(requireContext().filesDir, "keys")
+        return java.io.File(dir, "release." + KEY_EXTENSIONS.getOrElse(type) { "jks" }).path
+    }
+
     private fun onTypeSelected(ui: DialogGenerateKeyBinding, type: Int) {
+        // Keep the suggested path's extension in step with the format, unless the user typed their own.
+        if (ui.path.text.toString() == defaultKeyPath(selectedType)) ui.path.setText(defaultKeyPath(type))
         selectedType = type
         if (type == KeyGenerator.TYPE_PK8) {
             ui.keyPass.setText("")
@@ -240,7 +253,11 @@ class GenKeystoreDialogFragment : DialogFragment() {
         private const val TAG = "GenKeystoreDialog"
         private const val STATE_TYPE = "type"
         private const val DEFAULT_KEY_SIZE = 2048
+        private const val DEFAULT_VALIDITY_YEARS = 25
         private const val MAX_TRACE_LINES = 8
+
+        /** File extension per KeyGenerator.TYPE_* (JKS, PKCS12, BKS, pk8). */
+        private val KEY_EXTENSIONS = listOf("jks", "p12", "bks", "pk8")
 
         @JvmStatic
         fun show(fragmentManager: FragmentManager) {

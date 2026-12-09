@@ -15,7 +15,6 @@
     <string name="files_action_cancel_paste">Discard clipboard</string>
     <string name="files_path_bar">Current location</string>
     <string name="files_loading">Loading files</string>
-    <string name="files_rename_multiple_unsupported">Renaming several items at once isn\'t supported yet</string>
     <string name="files_copied_to_clipboard">Copied</string>
     <string name="files_item_selected">%1$s, selected</string>
     <string name="files_empty_hint">Use the + button to add files or folders</string>

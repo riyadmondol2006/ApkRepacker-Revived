@@ -71,6 +71,12 @@
             app:icon="@drawable/ic_sign" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/signature_info"
+            style="@style/Widget.Revived.SheetAction"
+            android:text="@string/signature_info_action"
+            app:icon="@drawable/ic_m3_verified_user" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/set_as_framework_app"
             style="@style/Widget.Revived.SheetAction"
             android:text="@string/install_as_framework"
