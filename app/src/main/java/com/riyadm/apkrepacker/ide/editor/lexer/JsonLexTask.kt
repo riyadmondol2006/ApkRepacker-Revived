@@ -1,154 +1,75 @@
-/*
- * Apk Repacker Revived third-party notice:
- * Based on Apktool on Android (4455jkjh/Apktool-android), https://github.com/4455jkjh/Apktool-android
- * Licensed under the GNU General Public License, version 2. The complete license texts are in
- * third_party/licenses/ and in the app under About > Licenses & legal notices.
- * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
- * The changes are recorded in the git history of this repository.
- */
 package com.riyadm.apkrepacker.ide.editor.lexer
 
-import com.riyadm.apkrepacker.ide.grammar.JSONLexer
-import com.riyadm.apkrepacker.ide.grammar.JSONParser
-import com.riyadm.codeeditor.util.IndentStringBuilder
-import com.riyadm.codeeditor.util.Lexer
 import com.riyadm.codeeditor.util.Pair
+import java.util.BitSet
 
+class JsonLexTask : ScannerLexTask("Json") {
+    override fun createScanner(text: String, out: MutableList<Pair>): Scanner = JsonScanner(text, out)
+}
 
-import org.antlr.v4.runtime.CommonToken
-import org.antlr.v4.runtime.CommonTokenStream
-import org.antlr.v4.runtime.tree.ParseTree
+private class JsonScanner(text: String, out: MutableList<Pair>) : Scanner(text, out) {
 
-class JsonLexTask : Antlr4LexTask<JSONLexer>(NormalLanguage()) {
-    private val parser: JSONParser
-    private var json: JSONParser.JsonContext? = null
+    /** Number of open brackets. */
+    private var depth = 0
 
-    init {
-        parser = JSONParser(null)
-        json = null
-    }
+    /** At each depth, whether a string would be a key: in an object, up to the `:`. */
+    private val expectsKey = BitSet()
 
-    override fun getLanguageType(): String {
-        return "Json"
-    }
+    /** At each depth, whether the bracket is a `{`. */
+    private val isObject = BitSet()
 
-    override fun generateLexer(): JSONLexer {
-        return JSONLexer(null)
-    }
-
-    override fun tokenize(_tokens: MutableList<Pair>, lexer: JSONLexer) {
-        var key = false
-        var isArray = false
-        json = null
-        while (!abort) {
-            val token = lexer.nextToken()
-            val tokenType = token.type
-            if (tokenType == -1)
-                break
-            when (tokenType) {
-                JSONLexer.LBRACE,
-                JSONLexer.COMMA -> {
-                    key = true
-                    // type = ColorScheme.Colorable.SEPARATOR;
-                    _tokens.add(Pair(token.stopIndex, Lexer.SEPARATOR))
-                }
-                JSONLexer.LBRACK -> {
-                    isArray = true
-                    //type = ColorScheme.Colorable.SEPARATOR;
-                    _tokens.add(Pair(token.stopIndex, Lexer.SEPARATOR))
-                }
-                JSONLexer.RBRACE,
-                JSONLexer.RBRACK,
-                JSONLexer.COLON -> {
-                    isArray = false
-                    key = false
-                    // type = ColorScheme.Colorable.SEPARATOR;
-                    _tokens.add(Pair(token.stopIndex, Lexer.SEPARATOR))
-                }
-                JSONLexer.TRUE,
-                JSONLexer.FALSE,
-                JSONLexer.NULL,
-                JSONLexer.NUMBER -> {
-                    //type = ColorScheme.Colorable.LITERAL;
-                    _tokens.add(Pair(token.stopIndex, Lexer.LITERAL))
-                }
-                JSONLexer.STRING -> {
-                    if (key && !isArray)
-                        //  type = ColorScheme.Colorable.KEYWORD;
-                        _tokens.add(Pair(token.stopIndex, Lexer.KEYWORD))
-                    else
-                        //  type = ColorScheme.Colorable.LITERAL;
-                        _tokens.add(Pair(token.stopIndex, Lexer.LITERAL))
-                }
-                else -> {
-                    // type = ColorScheme.Colorable.NAME;
-                    _tokens.add(Pair(token.stopIndex, Lexer.NORMAL))
-                }
+    override fun scanToken() {
+        when (val c = text[pos]) {
+            '{', '[' -> {
+                depth++
+                isObject[depth] = c == '{'
+                expectsKey[depth] = c == '{'
+                emitTo(pos + 1, SEPARATOR)
             }
-            //int end = token.getStopIndex();
-            // Pair pair = new Pair(end, ColorScheme.getColor(type));
-            //  _tokens.add(pair);
+            '}', ']' -> {
+                if (depth > 0 && isObject[depth] == (c == '}')) depth--
+                emitTo(pos + 1, SEPARATOR)
+            }
+            ',' -> {
+                expectsKey[depth] = isObject[depth]
+                emitTo(pos + 1, SEPARATOR)
+            }
+            ':' -> {
+                expectsKey[depth] = false
+                emitTo(pos + 1, SEPARATOR)
+            }
+            '"' -> emitTo(quotedEnd(pos), if (expectsKey[depth]) KEYWORD else LITERAL)
+            else -> scanOther(c)
         }
     }
 
-    override fun parse(lexer: JSONLexer) {
-        val tks = CommonTokenStream(lexer)
-        parser.tokenStream = tks
-        json = parser.json()
-    }
-
-
-    override fun canFormat(): Boolean {
-        return true
-    }
-
-    override fun format(sb: IndentStringBuilder, lexer: JSONLexer, width: Int, curPos: Int): Int {
-        var newPos = -1
-        var start = -1
-        while (true) {
-            val token = lexer.nextToken() as CommonToken
-            val tokenType = token.type
-            if (tokenType == -1)
-                break
-            when (tokenType) {
-                JSONLexer.LBRACE -> {
-                    sb.indent(width)
-                    sb.append("{\n")
-                }
-                JSONLexer.COMMA -> {
-                    sb.append(",\n")
-                }
-                JSONLexer.LBRACK -> {
-                    sb.indent(width)
-                    sb.append("[\n")
-                }
-                JSONLexer.RBRACE -> {
-                    sb.deindent(width)
-                    sb.append("\n}")
-                }
-                JSONLexer.RBRACK -> {
-                    sb.deindent(width)
-                    sb.append("]")
-                }
-                JSONLexer.COLON -> {
-                    sb.append(" : ")
-                }
-                JSONLexer.WS -> {
-                }
-                else -> {
-                    sb.append(token.text)
-                }
-            }
-            val end = token.stopIndex
-            newPos = Antlr4LexTask.compute(sb.length, start, end, curPos, newPos)
-            start = end
+    private fun scanOther(c: Char) {
+        val wordEnd = wordEnd(pos)
+        when {
+            isSpace(c) -> emitTo(spaceEnd(pos), NORMAL)
+            isDigit(c) || c == '-' && isDigit(charAt(pos + 1)) -> emitTo(numberEnd(), LITERAL)
+            wordEnd > pos -> emitTo(wordEnd, if (LITERALS.any { isWord(it, wordEnd) }) LITERAL else ERROR)
+            // not JSON, but read as a whole: what is in there does not count as brackets and keys
+            lookingAt("//") -> emitTo(lineEnd(pos), ERROR)
+            lookingAt("/*") -> emitTo(indexAfter("*/", pos + 2), ERROR)
+            c == '\'' -> emitTo(singleQuotedEnd(), ERROR)
+            else -> emitTo(pos + 1, ERROR)
         }
-
-        return newPos
     }
 
-    override fun getTree(): ParseTree? {
-        return json
+    private fun numberEnd(): Int {
+        var end = endOfRun(pos + 1, ::isDigit)
+        if (charAt(end) == '.' && isDigit(charAt(end + 1))) end = endOfRun(end + 1, ::isDigit)
+        return exponentEnd(end)
     }
 
+    /** Only up to a quote on the same line. A single one could be an apostrophe. */
+    private fun singleQuotedEnd(): Int {
+        val end = endOfRun(pos + 1) { it != '\'' && !isLineBreak(it) }
+        return if (charAt(end) == '\'') end + 1 else pos + 1
+    }
+
+    private companion object {
+        val LITERALS = listOf("true", "false", "null")
+    }
 }

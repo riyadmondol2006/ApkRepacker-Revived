@@ -83,7 +83,6 @@ import com.riyadm.codeeditor.lang.Language;
 import com.riyadm.codeeditor.util.Document;
 import com.riyadm.codeeditor.util.DocumentProvider;
 import com.riyadm.codeeditor.util.HelperUtils;
-import com.riyadm.codeeditor.util.IndentStringBuilder;
 import com.riyadm.codeeditor.util.LexTask;
 import com.riyadm.codeeditor.util.NonProgLexTask;
 import com.riyadm.codeeditor.util.Pair;
@@ -388,13 +387,15 @@ public abstract class FreeScrollingTextField extends View implements Document.Te
             mAutoCompletePanel.setLanguage(mLexTask.getLanguage());
         }
         mFieldController._lexer.setWorkerTask(getLexTask());
+        if (!mLexTask.getLanguage().isProgLang()) {
+            // the lexer skips plain text, which would keep the old colors
+            hDoc.clearSpans();
+            invalidate();
+        }
         mFieldController.determineSpansNow();
     }
     public LexTask getLexTask() {
         return mLexTask;
-    }
-    public boolean canFormat(){
-        return mLexTask.canFormat();
     }
     public int getTopOffset() {
         return mTopOffset;
@@ -471,20 +472,6 @@ public abstract class FreeScrollingTextField extends View implements Document.Te
         {
             invalidate();
         }
-    }
-
-    public void format(){
-        selectText(false);
-        CharSequence input = hDoc.toString();
-        IndentStringBuilder text = new IndentStringBuilder(input.length());
-        mCaretPosition =mLexTask.format(text, input, mAutoIndentWidth, mCaretPosition);
-        hDoc.beginBatchEdit();
-        hDoc.deleteAt(0,hDoc.docLength()-1,System.nanoTime());
-        hDoc.insertBefore(text.toString().toCharArray(), 0, System.nanoTime());
-        hDoc.endBatchEdit();
-        setEdited(true);
-        respan();
-        invalidate();
     }
 
     public void replaceText(int from, int charCount, String text) {

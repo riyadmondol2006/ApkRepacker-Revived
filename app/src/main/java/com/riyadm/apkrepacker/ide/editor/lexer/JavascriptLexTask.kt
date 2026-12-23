@@ -1,180 +1,138 @@
-/*
- * Apk Repacker Revived third-party notice:
- * Based on Apktool on Android (4455jkjh/Apktool-android), https://github.com/4455jkjh/Apktool-android
- * Licensed under the GNU General Public License, version 2. The complete license texts are in
- * third_party/licenses/ and in the app under About > Licenses & legal notices.
- * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
- * The changes are recorded in the git history of this repository.
- */
 package com.riyadm.apkrepacker.ide.editor.lexer
 
-import com.a4455jkjh.lexer.JavaScriptLexer
-import com.a4455jkjh.lexer.JavaScriptParser
-import com.riyadm.codeeditor.util.Lexer
+import com.riyadm.apkrepacker.ide.editor.lexer.WordTable.Companion.words
 import com.riyadm.codeeditor.util.Pair
 
-import org.antlr.v4.runtime.CommonTokenStream
-import org.antlr.v4.runtime.tree.ParseTree
+class JavascriptLexTask : ScannerLexTask("Js") {
+    override fun createScanner(text: String, out: MutableList<Pair>): Scanner = JavascriptScanner(text, out)
+}
 
-class JavascriptLexTask : Antlr4LexTask<JavaScriptLexer>(JavaScriptLexer.VOCABULARY) {
-    private val parser: JavaScriptParser
-    private var program: JavaScriptParser.ProgramContext? = null
+private class JavascriptScanner(text: String, out: MutableList<Pair>) : CodeScanner(text, out) {
 
-    init {
-        parser = JavaScriptParser(null)
+    /** Whether the last token can end an expression: a `/` then divides, elsewhere it starts a regular expression. */
+    private var isAfterValue = false
+
+    /** One entry per `${` that is still open: how many `{` were opened in it since. */
+    private val templateBraces = ArrayDeque<Int>()
+
+    /** A template string is a literal as a whole, but the code in it has to be read to find its end. */
+    override fun emitTo(end: Int, type: Int) = super.emitTo(end, if (templateBraces.isEmpty()) type else LITERAL)
+
+    override fun scanBlank(): Boolean {
+        if (!lookingAt("<!--")) return super.scanBlank()
+        emitTo(indexAfter("-->", pos + 4), COMMENT)
+        return true
     }
 
-    override fun getLanguageType(): String {
-        return "Js"
-    }
-
-    override fun generateLexer(): JavaScriptLexer {
-        return JavaScriptLexer(null)
-    }
-
-    override fun tokenize(_tokens: MutableList<Pair>, lexer: JavaScriptLexer) {
-        program = null
-        while (!abort) {
-            val token = lexer.nextToken()
-            val tokenType = token.type
-            if (tokenType == -1)
-                break
-            when (tokenType) {
-                JavaScriptLexer.MultiLineComment,
-                JavaScriptLexer.SingleLineComment,
-                JavaScriptLexer.HtmlComment,
-                JavaScriptLexer.CDataComment -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.COMMENT))
-                }
-                JavaScriptLexer.OpenBracket,
-                JavaScriptLexer.OpenParen,
-                JavaScriptLexer.OpenBrace,
-                JavaScriptLexer.CloseBracket,
-                JavaScriptLexer.CloseParen,
-                JavaScriptLexer.CloseBrace,
-                JavaScriptLexer.SemiColon,
-                JavaScriptLexer.Comma -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.SEPARATOR))
-                }
-                JavaScriptLexer.Assign,
-                JavaScriptLexer.QuestionMark,
-                JavaScriptLexer.Colon,
-                JavaScriptLexer.Ellipsis,
-                JavaScriptLexer.Dot,
-                JavaScriptLexer.PlusPlus,
-                JavaScriptLexer.MinusMinus,
-                JavaScriptLexer.Plus,
-                JavaScriptLexer.Minus,
-                JavaScriptLexer.BitNot,
-                JavaScriptLexer.Not,
-                JavaScriptLexer.Multiply,
-                JavaScriptLexer.Divide,
-                JavaScriptLexer.Modulus,
-                JavaScriptLexer.RightShiftArithmetic,
-                JavaScriptLexer.LeftShiftArithmetic,
-                JavaScriptLexer.RightShiftLogical,
-                JavaScriptLexer.LessThan,
-                JavaScriptLexer.MoreThan,
-                JavaScriptLexer.LessThanEquals,
-                JavaScriptLexer.GreaterThanEquals,
-                JavaScriptLexer.Equals_,
-                JavaScriptLexer.NotEquals,
-                JavaScriptLexer.IdentityEquals,
-                JavaScriptLexer.IdentityNotEquals,
-                JavaScriptLexer.BitAnd,
-                JavaScriptLexer.BitXOr,
-                JavaScriptLexer.BitOr,
-                JavaScriptLexer.And,
-                JavaScriptLexer.Or,
-                JavaScriptLexer.MultiplyAssign,
-                JavaScriptLexer.DivideAssign,
-                JavaScriptLexer.ModulusAssign,
-                JavaScriptLexer.PlusAssign,
-                JavaScriptLexer.MinusAssign,
-                JavaScriptLexer.LeftShiftArithmeticAssign,
-                JavaScriptLexer.RightShiftArithmeticAssign,
-                JavaScriptLexer.RightShiftLogicalAssign,
-                JavaScriptLexer.BitAndAssign,
-                JavaScriptLexer.BitXorAssign,
-                JavaScriptLexer.BitOrAssign,
-                JavaScriptLexer.ARROW -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.OPERATOR))
-                }
-                JavaScriptLexer.NullLiteral,
-                JavaScriptLexer.BooleanLiteral,
-                JavaScriptLexer.DecimalLiteral,
-                JavaScriptLexer.HexIntegerLiteral,
-                JavaScriptLexer.OctalIntegerLiteral,
-                JavaScriptLexer.OctalIntegerLiteral2,
-                JavaScriptLexer.BinaryIntegerLiteral,
-                JavaScriptLexer.StringLiteral,
-                JavaScriptLexer.TemplateStringLiteral -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.LITERAL))
-                }
-                JavaScriptLexer.Break,
-                JavaScriptLexer.Do,
-                JavaScriptLexer.Instanceof,
-                JavaScriptLexer.Typeof,
-                JavaScriptLexer.Case,
-                JavaScriptLexer.Else,
-                JavaScriptLexer.New,
-                JavaScriptLexer.Var,
-                JavaScriptLexer.Catch,
-                JavaScriptLexer.Finally,
-                JavaScriptLexer.Return,
-                JavaScriptLexer.Void,
-                JavaScriptLexer.Continue,
-                JavaScriptLexer.For,
-                JavaScriptLexer.Switch,
-                JavaScriptLexer.While,
-                JavaScriptLexer.Debugger,
-                JavaScriptLexer.Function,
-                JavaScriptLexer.This,
-                JavaScriptLexer.With,
-                JavaScriptLexer.Default,
-                JavaScriptLexer.If,
-                JavaScriptLexer.Throw,
-                JavaScriptLexer.Delete,
-                JavaScriptLexer.In,
-                JavaScriptLexer.Try,
-                JavaScriptLexer.Class,
-                JavaScriptLexer.Enum,
-                JavaScriptLexer.Extends,
-                JavaScriptLexer.Super,
-                JavaScriptLexer.Const,
-                JavaScriptLexer.Export,
-                JavaScriptLexer.Import,
-                JavaScriptLexer.Implements,
-                JavaScriptLexer.Let,
-                JavaScriptLexer.Private,
-                JavaScriptLexer.Public,
-                JavaScriptLexer.Interface,
-                JavaScriptLexer.Package,
-                JavaScriptLexer.Protected,
-                JavaScriptLexer.Static,
-                JavaScriptLexer.Yield -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.KEYWORD))
-                }
-                JavaScriptLexer.UnexpectedCharacter -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.ERROR))
-                }
-                else -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.NORMAL))
-                }
-            }
-            // Pair pair = new Pair(token.getStopIndex(), ColorScheme.getColor(type));
-            // _tokens.add(pair);
+    override fun scanToken() {
+        if (scanBlank()) return
+        val c = text[pos]
+        when {
+            startsNumber() -> scanValue(numberEnd(), LITERAL)
+            c == '"' || c == '\'' -> scanValue(quotedEnd(pos, spansLines = true), LITERAL)
+            c == '`' -> scanTemplate(pos + 1)
+            c == '/' && !isAfterValue -> scanValue(regexEnd(), LITERAL)
+            wordEnd(pos) > pos -> scanWord(wordEnd(pos))
+            c == '#' && wordEnd(pos + 1) > pos + 1 -> scanValue(wordEnd(pos + 1), NORMAL) // private member
+            else -> scanSymbol()
         }
     }
 
-    override fun parse(lexer: JavaScriptLexer) {
-        val tks = CommonTokenStream(lexer)
-        parser.tokenStream = tks
-        program = parser.program()
+    private fun scanValue(end: Int, type: Int) {
+        emitTo(end, type)
+        isAfterValue = true
     }
 
-    override fun getTree(): ParseTree? {
-        return program
+    private fun scanWord(end: Int) {
+        val type = WORDS.typeOf(text, pos, end, other = NORMAL)
+        isAfterValue = type != KEYWORD || isWord("this", end) || isWord("super", end)
+        emitTo(end, type)
     }
 
+    private fun scanSymbol() {
+        when (text[pos]) {
+            '{' -> if (templateBraces.isNotEmpty()) templateBraces.addLast(templateBraces.removeLast() + 1)
+            '}' -> if (templateBraces.isNotEmpty()) {
+                val open = templateBraces.removeLast()
+                if (open == 0) {
+                    scanTemplate(pos + 1)
+                    return
+                }
+                templateBraces.addLast(open - 1)
+            }
+        }
+        // `a++ / 2` divides like `a / 2`, so these two change nothing
+        if (!lookingAt("++") && !lookingAt("--")) {
+            isAfterValue = text[pos] in ")]}"
+            scanSymbol(OPERATORS, SEPARATORS)
+        } else {
+            emitTo(pos + 2, OPERATOR)
+        }
+    }
+
+    /** Colours from [pos] to the end of the template string or to its next `${`; [from] is inside the string. */
+    private fun scanTemplate(from: Int) {
+        var i = from
+        while (i < text.length) {
+            when {
+                text[i] == '\\' -> i += 2
+                text[i] == '`' -> {
+                    scanValue(i + 1, LITERAL)
+                    return
+                }
+                text[i] == '$' && charAt(i + 1) == '{' -> {
+                    emitTo(i + 2, LITERAL)
+                    templateBraces.addLast(0)
+                    isAfterValue = false
+                    return
+                }
+                else -> i++
+            }
+        }
+        emitTo(text.length, LITERAL)
+    }
+
+    /** With its flags. Like a string, an unterminated one ends with the line. */
+    private fun regexEnd(): Int {
+        var isInClass = false
+        var i = pos + 1
+        while (i < text.length) {
+            when (text[i]) {
+                '\n', '\r' -> return i
+                '\\' -> if (i + 1 < text.length && !isLineBreak(text[i + 1])) i++
+                '[' -> isInClass = true
+                ']' -> isInClass = false
+                '/' -> if (!isInClass) return wordEnd(i + 1)
+            }
+            i++
+        }
+        return i
+    }
+
+    /** Stricter than in the other languages, because a method call may follow: `1.5.toFixed()`, `0xF.toString()`. */
+    private fun numberEnd(): Int {
+        if (text[pos] == '0' && charAt(pos + 1).lowercaseChar() in "xob") {
+            return bigIntEnd(endOfRun(pos + 2) { isHexDigit(it) || it == '_' })
+        }
+        var end = digitsEnd(pos)
+        if (charAt(end) == '.') end = digitsEnd(end + 1)
+        return bigIntEnd(exponentEnd(end))
+    }
+
+    private fun digitsEnd(from: Int): Int = endOfRun(from) { isDigit(it) || it == '_' }
+
+    private fun bigIntEnd(digitsEnd: Int): Int = if (charAt(digitsEnd) == 'n') digitsEnd + 1 else digitsEnd
+
+    private companion object {
+        const val OPERATORS = "=<>+-*/%&|^!~?:."
+        const val SEPARATORS = "(){}[];,"
+        val WORDS = WordTable(
+            words(
+                KEYWORD,
+                """await async break case catch class const continue debugger default delete do else enum export extends
+                finally for function if implements import in instanceof interface let new package private protected
+                public return static super switch this throw try typeof var void while with yield""",
+            ) + words(LITERAL, "true false null"),
+        )
+    }
 }

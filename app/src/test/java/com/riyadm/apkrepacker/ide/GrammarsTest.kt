@@ -1,7 +1,6 @@
 package com.riyadm.apkrepacker.ide
 
 import com.a4455jkjh.lexer.JavaLexer
-import com.a4455jkjh.lexer.SmaliLexer
 import com.riyadm.apkrepacker.ide.grammar.JSONLexer
 import com.riyadm.apkrepacker.ide.grammar.JSONParser
 import org.antlr.v4.runtime.CharStreams
@@ -12,7 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The editor's grammars: the app's own JSON grammar and lexer.jar's lexers on the Maven ANTLR runtime. */
+/** The app's own JSON grammar and lexer.jar's lexers on the Maven ANTLR runtime. The editor has its own scanners. */
 class GrammarsTest {
 
     private fun types(lexer: Lexer): List<Int> = generateSequence { lexer.nextToken() }.takeWhile { it.type != Token.EOF }.map { it.type }.toList()
@@ -39,8 +38,7 @@ class GrammarsTest {
     }
 
     @Test
-    fun javaAndSmaliLexersRun() {
+    fun javaLexerRuns() {
         assertTrue(types(JavaLexer(CharStreams.fromString("class A { int x = 1; }"))).size >= 9)
-        assertTrue(types(SmaliLexer(CharStreams.fromString(".class public La/B;\n.super Ljava/lang/Object;\n"))).isNotEmpty())
     }
 }

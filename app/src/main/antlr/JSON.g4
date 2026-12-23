@@ -1,6 +1,5 @@
 /*
- * JSON as specified by RFC 8259 (https://www.rfc-editor.org/rfc/rfc8259), for the code editor's
- * syntax highlighting and formatting (ide/editor/lexer/JsonLexTask.kt).
+ * JSON as specified by RFC 8259 (https://www.rfc-editor.org/rfc/rfc8259).
  *
  * Copyright (C) 2026 riyadmondol2006
  * Part of Apk Repacker Revived, licensed under the GNU General Public License version 3

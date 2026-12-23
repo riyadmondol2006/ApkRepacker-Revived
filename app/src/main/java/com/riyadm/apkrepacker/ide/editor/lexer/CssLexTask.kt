@@ -1,128 +1,125 @@
-/*
- * Apk Repacker Revived third-party notice:
- * Based on Apktool on Android (4455jkjh/Apktool-android), https://github.com/4455jkjh/Apktool-android
- * Licensed under the GNU General Public License, version 2. The complete license texts are in
- * third_party/licenses/ and in the app under About > Licenses & legal notices.
- * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
- * The changes are recorded in the git history of this repository.
- */
 package com.riyadm.apkrepacker.ide.editor.lexer
 
-import com.a4455jkjh.lexer.css3Lexer
-import com.a4455jkjh.lexer.css3Parser
-import com.riyadm.codeeditor.util.Lexer
 import com.riyadm.codeeditor.util.Pair
 
-import org.antlr.v4.runtime.CommonTokenStream
-import org.antlr.v4.runtime.tree.ParseTree
+class CssLexTask : ScannerLexTask("Css") {
+    override fun createScanner(text: String, out: MutableList<Pair>): Scanner = CssScanner(text, out)
+}
 
-class CssLexTask : Antlr4LexTask<css3Lexer>(css3Lexer.VOCABULARY) {
-    private val parser: css3Parser
-    private var unit: css3Parser.StylesheetContext? = null
+private class CssScanner(text: String, out: MutableList<Pair>) : Scanner(text, out) {
 
-    init {
-        parser = css3Parser(null)
-    }
+    /** Between an at-word such as `@media` and its `{` or `;`. */
+    private var isInQuery = false
 
-    override fun getLanguageType(): String {
-        return "Css"
-    }
+    override fun isAsciiWordChar(c: Char): Boolean = super.isAsciiWordChar(c) || c == '-'
 
-    override fun generateLexer(): css3Lexer {
-        return css3Lexer(null)
-    }
-
-    override fun tokenize(_tokens: MutableList<Pair>, lexer: css3Lexer) {
-        unit = null
-        while (!abort) {
-            val token = lexer.nextToken()
-            val tokenType = token.type
-            if (tokenType == -1)
-                break
-            when (tokenType) {
-                css3Lexer.Comment -> {
-                    // type = ColorScheme.Colorable.COMMENT;
-                    _tokens.add(Pair(token.stopIndex, Lexer.COMMENT))
-                }
-                css3Lexer.LParen,
-                css3Lexer.LBrace,
-                css3Lexer.LBrack,
-                css3Lexer.RParen,
-                css3Lexer.RBrace,
-                css3Lexer.Colon,
-                css3Lexer.Comma,
-                css3Lexer.Semi,
-                css3Lexer.Dot,
-                css3Lexer.UnderScroll -> {
-                    // type = ColorScheme.Colorable.SEPARATOR;
-                    _tokens.add(Pair(token.stopIndex, Lexer.SEPARATOR))
-                }
-                css3Lexer.Number,
-                css3Lexer.String,
-                css3Lexer.Uri,
-                css3Lexer.Dimension,
-                css3Lexer.Percentage,
-                css3Lexer.Hash -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.LITERAL))
-                }
-                css3Lexer.MediaOnly,
-                css3Lexer.Not,
-                css3Lexer.And,
-                css3Lexer.PseudoNot,
-                css3Lexer.Or,
-                css3Lexer.FontFace,
-                css3Lexer.Supports,
-                css3Lexer.Keyframes,
-                css3Lexer.From,
-                css3Lexer.To,
-                css3Lexer.Viewport,
-                css3Lexer.CounterStyle,
-                css3Lexer.FontFeatureValues,
-                css3Lexer.Media,
-                css3Lexer.Import,
-                css3Lexer.Page,
-                css3Lexer.Namespace,
-                css3Lexer.Charset -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.KEYWORD))
-                }
-                css3Lexer.Calc,
-                css3Lexer.DxImageTransform,
-                css3Lexer.Var,
-                css3Lexer.Function -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.PACKAGE))
-                }
-                css3Lexer.Plus,
-                css3Lexer.Minus,
-                css3Lexer.Greater,
-                css3Lexer.Tilde,
-                css3Lexer.PrefixMatch,
-                css3Lexer.SuffixMatch,
-                css3Lexer.SubstringMatch,
-                css3Lexer.Star,
-                css3Lexer.BitOr,
-                css3Lexer.Cdo,
-                css3Lexer.Cdc,
-                css3Lexer.Includes,
-                css3Lexer.DashMatch -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.OPERATOR))
-                }
-                else -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.NORMAL))
-                }
+    override fun scanToken() {
+        val c = text[pos]
+        when {
+            isSpace(c) -> emitTo(spaceEnd(pos), NORMAL)
+            lookingAt("/*") -> emitTo(indexAfter("*/", pos + 2), COMMENT)
+            lookingAt("<!--") -> emitTo(pos + 4, OPERATOR)
+            lookingAt("-->") -> emitTo(pos + 3, OPERATOR)
+            isDigit(c) || c == '.' && isDigit(charAt(pos + 1)) -> emitTo(numberEnd(), LITERAL)
+            c == '"' || c == '\'' -> emitTo(quotedEnd(pos, spansLines = true), LITERAL)
+            lookingAt("U+") && isUnicodeRangeChar(charAt(pos + 2)) -> emitTo(endOfRun(pos + 2, ::isUnicodeRangeChar), LITERAL)
+            startsName(pos) -> scanName(nameEnd(pos))
+            c == '#' && nameEnd(pos + 1) > pos + 1 -> emitTo(nameEnd(pos + 1), LITERAL)
+            c == '@' && startsName(pos + 1) -> {
+                isInQuery = true
+                emitTo(nameEnd(pos + 1), KEYWORD)
             }
-            // Pair pair = new Pair(token.getStopIndex(), ColorScheme.getColor(type));
-            // _tokens.add(pair);
+            c == '!' -> scanImportant()
+            lookingAt(":not(", ignoreCase = true) -> emitTo(pos + 5, KEYWORD)
+            else -> scanSymbol(c)
         }
     }
 
-    override fun parse(lexer: css3Lexer) {
-        val tks = CommonTokenStream(lexer)
-        parser.tokenStream = tks
-        unit = parser.stylesheet()
+    private fun scanName(end: Int) {
+        val isFunction = charAt(end) == '('
+        when {
+            isInQuery && QUERY_WORDS.any { isWord(it, end, ignoreCase = true) } -> emitTo(end, KEYWORD)
+            isFunction && isWord("url", end, ignoreCase = true) -> emitTo(urlEnd(end + 1), LITERAL)
+            isFunction -> emitTo(end + 1, PACKAGE)
+            !isNamedAfterSymbol() && KEYFRAMES.any { isWord(it, end, ignoreCase = true) } -> emitTo(end, KEYWORD)
+            else -> emitTo(end, NORMAL)
+        }
     }
 
-    override fun getTree(): ParseTree? {
-        return unit
+    /** `.from` is a class and `[from]` an attribute, unlike the `from` of an animation. */
+    private fun isNamedAfterSymbol(): Boolean = pos > 0 && text[pos - 1] in ".["
+
+    private fun scanImportant() {
+        val word = spaceEnd(pos + 1)
+        val isImportant = text.startsWith(IMPORTANT, word, ignoreCase = true) && nameEnd(word) == word + IMPORTANT.length
+        if (isImportant) emitTo(word + IMPORTANT.length, KEYWORD) else emitTo(pos + 1, ERROR)
     }
 
+    private fun scanSymbol(c: Char) {
+        if (c in "{};") isInQuery = false
+        when {
+            lookingAt("^=") || lookingAt("$=") -> emitTo(pos + 2, OPERATOR)
+            c in "+->~*/|=<&" -> emitTo(pos + 1, OPERATOR)
+            c in "(){}[]:;,." -> emitTo(pos + 1, SEPARATOR)
+            else -> emitTo(pos + 1, ERROR)
+        }
+    }
+
+    /** With the unit or percent sign. */
+    private fun numberEnd(): Int {
+        var end = endOfRun(pos, ::isDigit)
+        if (charAt(end) == '.' && isDigit(charAt(end + 1))) end = endOfRun(end + 1, ::isDigit)
+        end = exponentEnd(end)
+        return when {
+            charAt(end) == '%' -> end + 1
+            startsName(end) -> nameEnd(end)
+            else -> end
+        }
+    }
+
+    /** End of the `url(` whose content starts at [from]. Its address needs no quotes, but cannot span lines. */
+    private fun urlEnd(from: Int): Int {
+        var i = spaceEnd(from)
+        val c = charAt(i)
+        if (c == '"' || c == '\'') {
+            val end = quotedEnd(i, spansLines = true)
+            val bracket = spaceEnd(end)
+            return if (charAt(bracket) == ')') bracket + 1 else end
+        }
+        i = from
+        while (i < text.length && !isLineBreak(text[i])) {
+            if (text[i] == ')') return i + 1
+            i = if (startsEscape(i)) escapeEnd(i) else i + 1
+        }
+        return i
+    }
+
+    /** A digit cannot start a name, and a hyphen only if a name or another hyphen follows. */
+    private fun startsName(at: Int): Boolean {
+        val c = charAt(at)
+        return when {
+            isDigit(c) -> false
+            c == '-' -> charAt(at + 1) == '-' || startsName(at + 1)
+            else -> nameEnd(at) > at
+        }
+    }
+
+    /** Like [wordEnd], with escapes as in `.sm\:flex`. */
+    private fun nameEnd(from: Int): Int {
+        var i = wordEnd(from)
+        while (startsEscape(i)) i = wordEnd(escapeEnd(i))
+        return i
+    }
+
+    private fun startsEscape(at: Int): Boolean = charAt(at) == '\\' && at + 1 < text.length && !isLineBreak(text[at + 1])
+
+    private fun escapeEnd(from: Int): Int = from + 1 + Character.charCount(text.codePointAt(from + 1))
+
+    private fun isUnicodeRangeChar(c: Char) = isHexDigit(c) || c == '?' || c == '-'
+
+    private companion object {
+        const val IMPORTANT = "important"
+        val QUERY_WORDS = listOf("only", "not", "and", "or")
+        val KEYFRAMES = listOf("from", "to")
+    }
 }

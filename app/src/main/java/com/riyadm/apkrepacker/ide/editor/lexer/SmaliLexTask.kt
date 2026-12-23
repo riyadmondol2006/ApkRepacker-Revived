@@ -1,344 +1,301 @@
-/*
- * Apk Repacker Revived third-party notice:
- * Based on Apktool on Android (4455jkjh/Apktool-android), https://github.com/4455jkjh/Apktool-android
- * Licensed under the GNU General Public License, version 2. The complete license texts are in
- * third_party/licenses/ and in the app under About > Licenses & legal notices.
- * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
- * The changes are recorded in the git history of this repository.
- */
 package com.riyadm.apkrepacker.ide.editor.lexer
 
-import com.a4455jkjh.lexer.SmaliLexer
-import com.a4455jkjh.lexer.SmaliParser
-import com.riyadm.codeeditor.lang.Language
-import com.riyadm.codeeditor.util.IndentStringBuilder
-import com.riyadm.codeeditor.util.Lexer
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.HiddenApiRestriction
+import com.android.tools.smali.dexlib2.MethodHandleType
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.VerificationError
+import com.riyadm.apkrepacker.ide.editor.lexer.WordTable.Companion.words
 import com.riyadm.codeeditor.util.Pair
 
-import org.antlr.v4.runtime.ANTLRInputStream
-import org.antlr.v4.runtime.CommonTokenStream
-import org.antlr.v4.runtime.Recognizer
-import org.antlr.v4.runtime.tree.ParseTree
-import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.Opcodes
+class SmaliLexTask : ScannerLexTask("Smali") {
+    override fun createScanner(text: String, out: MutableList<Pair>): Scanner = SmaliScanner(text, out)
+}
 
-import java.util.ArrayList
-import java.util.Locale
+/**
+ * Reads whole words and decides by their place what they are. Smali has no reserved words, and obfuscated
+ * code does call its methods `move` and its fields `I`.
+ */
+private class SmaliScanner(text: String, out: MutableList<Pair>) : Scanner(text, out) {
 
-class SmaliLexTask : Antlr4LexTask<SmaliLexer>(LanguageSmali()) {
-    private val parser: SmaliParser
-    private val tks: CommonTokenStream
-    private val lexer: SmaliLexer
-    //private final File item;
-    private var smali: SmaliParser.SmaliContext? = null
-    private var hasMethodHandle = false
-    // private ArrayList<Pair> _tokens;
+    // What the current line has had so far. Nothing in smali code depends on earlier lines.
+    private var isLineStart = true
+    private var declaresMember = false
+    private var openParentheses = 0
 
-    init {
-        //this.item = item;
-        parser = SmaliParser(null)
-        lexer = SmaliLexer(null)
-        tks = CommonTokenStream(lexer)
+    /** Right behind `->`. */
+    private var isAfterArrow = false
 
-        smali = null
+    override fun scanToken() {
+        val c = text[pos]
+        if (isSpace(c)) {
+            val end = spaceEnd(pos)
+            if (hasLineBreak(pos, end)) startLine()
+            emitTo(end, NORMAL)
+            return
+        }
+        val isArrow = lookingAt("->")
+        when {
+            c == '#' -> emitTo(lineEnd(pos), COMMENT)
+            c == '"' || c == '\'' -> scanQuoted()
+            isArrow || lookingAt("..") -> emitTo(pos + 2, OPERATOR)
+            c == '.' -> if (numberEnd() > pos) emitTo(numberEnd(), LITERAL) else scanDirective()
+            c == ':' -> scanColon()
+            c == '[' -> scanArrayType()
+            c in "@,=" -> emitTo(pos + 1, OPERATOR)
+            c in "{}()" -> scanBracket(c)
+            c == '<' && isSpecialName() -> emitTo(wordEnd(pos + 1) + 1, NORMAL)
+            wordEnd(pos) > pos -> scanWord(wordEnd(pos))
+            else -> emitTo(pos + 1, ERROR)
+        }
+        isLineStart = false
+        isAfterArrow = isArrow
     }
 
-    override fun getTree(): ParseTree? {
-        return smali
+    private fun startLine() {
+        isLineStart = true
+        declaresMember = false
+        openParentheses = 0
+        isAfterArrow = false
     }
 
+    private fun scanBracket(c: Char) {
+        if (c == '(') openParentheses++
+        if (c == ')' && openParentheses > 0) openParentheses--
+        emitTo(pos + 1, SEPARATOR)
+    }
 
-    override fun canAnalysis(): Boolean {
+    /** `<init>`, `<clinit>` */
+    private fun isSpecialName(): Boolean {
+        val end = wordEnd(pos + 1)
+        return end > pos + 1 && charAt(end) == '>'
+    }
+
+    /** `.end` and `.restart` belong to the word behind them. Smali wants exactly one space there. */
+    private fun scanDirective() {
+        var end = wordEnd(pos + 1)
+        if (isWord(".method", end) || isWord(".field", end)) declaresMember = true
+        if ((isWord(".end", end) || isWord(".restart", end)) && charAt(end) == ' ') {
+            val secondEnd = wordEnd(end + 1)
+            if (DIRECTIVES.typeOf(text, pos + 1, secondEnd, other = ERROR) == PACKAGE) end = secondEnd
+        }
+        emitTo(end, DIRECTIVES.typeOf(text, pos + 1, end, other = ERROR))
+    }
+
+    /** Starts a label, or separates the name of a member from its type. */
+    private fun scanColon() {
+        val isLabel = pos == 0 || isSpace(text[pos - 1]) || text[pos - 1] == '{'
+        emitTo(if (isLabel) wordEnd(pos + 1) else pos + 1, OPERATOR)
+    }
+
+    private fun scanWord(end: Int) {
+        val next = charAt(endOfRun(end) { it == ' ' || it == '\t' })
+        val isName = isAfterArrow || next == '(' ||
+            declaresMember && charAt(end) == ':' ||
+            isLineStart && next == '=' // annotation element
+        when {
+            isName -> emitTo(end, NORMAL)
+            pos > 0 && text[pos - 1] in ":)[" -> scanType(end, other = ERROR)
+            scanKnownWord(end) -> return
+            else -> scanType(end, other = if (openParentheses > 0) ERROR else NORMAL)
+        }
+    }
+
+    private fun scanKnownWord(end: Int): Boolean {
+        // `const/16`, `invoke-virtual/range`
+        val suffixEnd = if (charAt(end) == '/') wordEnd(end + 1) else end
+        val typeWithSuffix = WORDS.typeOf(text, pos, suffixEnd, other = NORMAL)
+        val type = WORDS.typeOf(text, pos, end, other = NORMAL)
+        when {
+            typeWithSuffix != NORMAL -> emitTo(suffixEnd, typeWithSuffix)
+            type != NORMAL -> emitTo(end, type)
+            numberEnd() > pos -> emitTo(numberEnd(), LITERAL)
+            isRegister(end) -> emitTo(end, OPERATOR)
+            isSpecialNumber(end) -> emitTo(end, LITERAL)
+            else -> return false
+        }
         return true
     }
 
-    override fun parse(i: ANTLRInputStream) {
-        lexer.setInputStream(i)
-        parse(lexer)
+    private fun isRegister(end: Int): Boolean =
+        text[pos] in "vp" && end > pos + 1 && endOfRun(pos + 1, ::isDigit) == end
+
+    /** `NaN`, `-Infinity`, `infinityf` */
+    private fun isSpecialNumber(end: Int): Boolean {
+        if (end - pos > MAX_SPECIAL_NUMBER_LENGTH) return false
+        return SPECIAL_NUMBERS.any { isWord(it, end, ignoreCase = true) }
     }
 
-    override fun parse(lexer: SmaliLexer) {
-        tks.tokenSource = lexer
-        parser.tokenStream = tks
-        val ctx = parser.smali()
-        smali = ctx
-
-    }
-
-    val codes: Opcodes
-        get() = Opcodes.forApi(if (hasMethodHandle) 26 else 14)
-
-    override fun getLanguageType(): String {
-        return "Smali"
-    }
-
-    override fun generateLexer(): SmaliLexer {
-        val smaliLexer = SmaliLexer(null)
-
-        return smaliLexer
-    }
-
-    public override fun tokenize(_tokens: MutableList<Pair>, lexer: SmaliLexer) {
-        var isLabel = false
-        ///if (item != null) {
-        //   item.reset();
-        // }
-        var hasMethodHandle = false
-        while (!abort) {
-            val token = lexer.nextToken()
-            val type = token.type
-            if (type == Recognizer.EOF)
-                break
-            // ColorScheme.Colorable type1;
-            when (type) {
-                SmaliLexer.ANNOTATION_DIRECTIVE,
-                SmaliLexer.ARRAY_DATA_DIRECTIVE,
-                SmaliLexer.CATCHALL_DIRECTIVE,
-                SmaliLexer.CATCH_DIRECTIVE,
-                SmaliLexer.CLASS_DIRECTIVE,
-                SmaliLexer.END_ANNOTATION_DIRECTIVE,
-                SmaliLexer.END_ARRAY_DATA_DIRECTIVE,
-                SmaliLexer.END_FIELD_DIRECTIVE,
-                SmaliLexer.END_LOCAL_DIRECTIVE,
-                SmaliLexer.END_PARAMETER_DIRECTIVE,
-                SmaliLexer.END_METHOD_DIRECTIVE,
-                SmaliLexer.END_PACKED_SWITCH_DIRECTIVE,
-                SmaliLexer.END_SPARSE_SWITCH_DIRECTIVE,
-                SmaliLexer.END_SUBANNOTATION_DIRECTIVE,
-                SmaliLexer.ENUM_DIRECTIVE,
-                SmaliLexer.EPILOGUE_DIRECTIVE -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.PACKAGE))
-                }
-                SmaliLexer.FIELD_DIRECTIVE -> {
-                    _tokens.add(Pair(token.stopIndex, Lexer.OPERATOR))
-                }
-                SmaliLexer.IMPLEMENTS_DIRECTIVE,
-                SmaliLexer.LINE_DIRECTIVE,
-                SmaliLexer.LOCAL_DIRECTIVE,
-                SmaliLexer.LOCALS_DIRECTIVE,
-                SmaliLexer.METHOD_DIRECTIVE,
-                SmaliLexer.PACKED_SWITCH_DIRECTIVE,
-                SmaliLexer.PARAMETER_DIRECTIVE,
-                SmaliLexer.PROLOGUE_DIRECTIVE,
-                SmaliLexer.REGISTERS_DIRECTIVE,
-                SmaliLexer.RESTART_LOCAL_DIRECTIVE,
-                SmaliLexer.SOURCE_DIRECTIVE,
-                SmaliLexer.SPARSE_SWITCH_DIRECTIVE,
-                SmaliLexer.SUBANNOTATION_DIRECTIVE,
-                SmaliLexer.SUPER_DIRECTIVE -> {
-                    //   type1 = ColorScheme.Colorable.PACKAGE;
-                    _tokens.add(Pair(token.stopIndex, Lexer.PACKAGE))
-                }
-                SmaliLexer.ACCESS_SPEC,
-                SmaliLexer.ANNOTATION_VISIBILITY -> {
-                    // type1 = ColorScheme.Colorable.KEYWORD;
-                    _tokens.add(Pair(token.stopIndex, Lexer.KEYWORD))
-                }
-                SmaliLexer.CLASS_DESCRIPTOR,
-                SmaliLexer.VOID_TYPE,
-                SmaliLexer.PRIMITIVE_TYPE,
-                SmaliLexer.PRIMITIVE_LIST,
-                SmaliLexer.TYPE_LIST,
-                SmaliLexer.ARRAY_DESCRIPTOR -> {
-                    //  type1 = ColorScheme.Colorable.TYPE;
-                    _tokens.add(Pair(token.stopIndex, Lexer.TYPE))
-                }
-                SmaliLexer.LINE_COMMENT -> {
-                    // type1 = ColorScheme.Colorable.COMMENT;
-                    _tokens.add(Pair(token.stopIndex, Lexer.COMMENT))
-                }
-                SmaliLexer.INSTRUCTION_FORMAT3rc_CALL_SITE,
-                SmaliLexer.INSTRUCTION_FORMAT35c_CALL_SITE -> {
-                    hasMethodHandle = true
-                    // type1 = ColorScheme.Colorable.KEYWORD;
-                    _tokens.add(Pair(token.stopIndex, Lexer.KEYWORD))
-                }
-                SmaliLexer.INVALID_TOKEN -> {
-                    //  type1 = ColorScheme.Colorable.ERROR;
-                    _tokens.add(Pair(token.stopIndex, Lexer.ERROR))
-                }
-                SmaliLexer.BOOL_LITERAL,
-                SmaliLexer.BYTE_LITERAL,
-                SmaliLexer.CHAR_LITERAL,
-                SmaliLexer.DOUBLE_LITERAL,
-                SmaliLexer.DOUBLE_LITERAL_OR_ID,
-                SmaliLexer.FLOAT_LITERAL_OR_ID,
-                SmaliLexer.FLOAT_LITERAL,
-                SmaliLexer.LONG_LITERAL,
-                SmaliLexer.NULL_LITERAL,
-                SmaliLexer.POSITIVE_INTEGER_LITERAL,
-                SmaliLexer.NEGATIVE_INTEGER_LITERAL,
-                SmaliLexer.SHORT_LITERAL,
-                SmaliLexer.STRING_LITERAL -> {
-                    //type1 = ColorScheme.Colorable.LITERAL;
-                    _tokens.add(Pair(token.stopIndex, Lexer.LITERAL))
-                }
-                SmaliLexer.ARROW,
-                SmaliLexer.AT,
-                SmaliLexer.COMMA,
-                SmaliLexer.DOTDOT,
-                SmaliLexer.EQUAL,
-                SmaliLexer.REGISTER -> {
-                    //type1 = ColorScheme.Colorable.OPERATOR;
-                    _tokens.add(Pair(token.stopIndex, Lexer.OPERATOR))
-                }
-                SmaliLexer.OPEN_BRACE,
-                SmaliLexer.OPEN_PAREN,
-                SmaliLexer.CLOSE_BRACE,
-                SmaliLexer.CLOSE_PAREN -> {
-                    //type1 = ColorScheme.Colorable.SEPARATOR;
-                    _tokens.add(Pair(token.stopIndex, Lexer.SEPARATOR))
-                }
-                SmaliLexer.COLON -> {
-                    isLabel = true
-                    // type1 = ColorScheme.Colorable.OPERATOR;
-                    _tokens.add(Pair(token.stopIndex, Lexer.OPERATOR))
-                }
-                SmaliLexer.SIMPLE_NAME -> {
-                    if (isLabel) {
-                        // type1 = ColorScheme.Colorable.OPERATOR;
-                        _tokens.add(Pair(token.stopIndex, Lexer.OPERATOR))
-                    } else {
-                        // type1 = ColorScheme.Colorable.NAME;
-                        _tokens.add(Pair(token.stopIndex, Lexer.NORMAL))
-                        isLabel = false
-                    }
-                }
-                else -> {
-                    // case WHITE_SPACE falls through to default
-                    if (type == SmaliLexer.WHITE_SPACE)
-                        isLabel = false
-                    if (type >= SmaliLexer.INSTRUCTION_FORMAT10t && type <= SmaliLexer.INSTRUCTION_FORMAT51l) {
-                        // type1 = ColorScheme.Colorable.KEYWORD;
-                        _tokens.add(Pair(token.stopIndex, Lexer.KEYWORD))
-                    } else {
-                        //type1 = ColorScheme.Colorable.NAME;
-                        _tokens.add(Pair(token.stopIndex, Lexer.NORMAL))
-                    }
-                }
-            }
-            //    Pair pair = new Pair(token.getStopIndex(), ColorScheme.getColor(type1));
-            // _tokens.add(new Pair(token.getStopIndex(), ColorScheme.getColor(type1)));
+    /**
+     * Colours the type at the start of the word, or gives the word the type [other]. The types of parameters
+     * stand together without a separator, so `IJLa/B;` in parentheses takes more than one step.
+     */
+    private fun scanType(end: Int, other: Int) {
+        val primitivesEnd = endOfRun(pos) { it in PRIMITIVES }
+        when {
+            text[pos] == 'L' -> scanClassDescriptor(other)
+            isWord("V", end) || primitivesEnd == end && end == pos + 1 -> emitTo(end, TYPE)
+            openParentheses > 0 && primitivesEnd > pos -> emitTo(primitivesEnd, TYPE)
+            else -> emitTo(end, other)
         }
-        this.hasMethodHandle = hasMethodHandle
     }
 
-    override fun canFormat(): Boolean {
-        return true
+    /** The brackets have the colour of what follows them. */
+    private fun scanArrayType() {
+        val element = endOfRun(pos) { it == '[' }
+        val isPrimitive = charAt(element) in PRIMITIVES && (openParentheses > 0 || wordEnd(element) == element + 1)
+        when {
+            isPrimitive -> emitTo(element + 1, TYPE)
+            charAt(element) == 'L' -> scanClassDescriptor(other = ERROR, nameStart = element)
+            else -> emitTo(element, ERROR)
+        }
     }
 
-    public override fun format(sb: IndentStringBuilder, lexer: SmaliLexer, width: Int, curPos: Int): Int {
-        var newPos = -1
-        var lastDirectiveType = 0
-        var start = 0
-        while (true) {
-            val token = lexer.nextToken()
-            val type = token.type
-            if (type == Recognizer.EOF)
-                break
-            val text = token.text
-            when (type) {
-                SmaliLexer.ANNOTATION_DIRECTIVE -> {
-                    if (lastDirectiveType == SmaliLexer.FIELD_DIRECTIVE ||
-                        lastDirectiveType == SmaliLexer.LOCAL_DIRECTIVE ||
-                        lastDirectiveType == SmaliLexer.PARAMETER_DIRECTIVE)
-                        sb.indent(width)
-                    lastDirectiveType = 0
-                    sb.append(text)
-                    sb.indent(width)
-                }
-                SmaliLexer.SUBANNOTATION_DIRECTIVE,
-                SmaliLexer.METHOD_DIRECTIVE,
-                SmaliLexer.PACKED_SWITCH_DIRECTIVE,
-                SmaliLexer.ARRAY_DATA_DIRECTIVE,
-                SmaliLexer.SPARSE_SWITCH_DIRECTIVE,
-                SmaliLexer.OPEN_BRACE -> {
-                    sb.append(text)
-                    sb.indent(width)
-                }
-                SmaliLexer.FIELD_DIRECTIVE,
-                SmaliLexer.LOCAL_DIRECTIVE,
-                SmaliLexer.PARAMETER_DIRECTIVE -> {
-                    sb.append(text)
-                    lastDirectiveType = type
-                }
-                SmaliLexer.END_ANNOTATION_DIRECTIVE,
-                SmaliLexer.END_SUBANNOTATION_DIRECTIVE,
-                SmaliLexer.END_FIELD_DIRECTIVE,
-                SmaliLexer.END_METHOD_DIRECTIVE,
-                SmaliLexer.END_PACKED_SWITCH_DIRECTIVE,
-                SmaliLexer.END_ARRAY_DATA_DIRECTIVE,
-                SmaliLexer.END_SPARSE_SWITCH_DIRECTIVE,
-                SmaliLexer.END_LOCAL_DIRECTIVE,
-                SmaliLexer.END_PARAMETER_DIRECTIVE,
-                SmaliLexer.CLOSE_BRACE -> {
-                    sb.deindent(width)
-                    sb.append(text)
-                }
-                SmaliLexer.STRING_LITERAL -> {
-                    SmaliFormater.processStringOrChar(sb, text, true)
-                }
-                SmaliLexer.CHAR_LITERAL -> {
-                    SmaliFormater.processStringOrChar(sb, text, false)
-                }
-                SmaliLexer.WHITE_SPACE -> {
-                    SmaliFormater.processWhiteSpace(sb, text)
-                }
-                else -> sb.append(text)
-            }
-
-            if (type != SmaliLexer.FIELD_DIRECTIVE ||
-                type != SmaliLexer.LOCAL_DIRECTIVE ||
-                type != SmaliLexer.PARAMETER_DIRECTIVE)
-                lastDirectiveType = 0
-            val end = token.stopIndex + 1
-            newPos = Antlr4LexTask.compute(sb.length, start, end, curPos, newPos)
-            start = end
+    /**
+     * Colours up to the `;` of a class descriptor. Without one, a name with a slash is an unfinished descriptor,
+     * and one without a slash is just a word: [other].
+     */
+    private fun scanClassDescriptor(other: Int, nameStart: Int = pos) {
+        var end = wordEnd(nameStart)
+        var isComplete = end > nameStart + 1
+        var hasSlash = false
+        while (isComplete && charAt(end) == '/') {
+            hasSlash = true
+            val partEnd = wordEnd(end + 1)
+            isComplete = partEnd > end + 1
+            end = partEnd
         }
-        if (newPos == -1)
-            newPos = sb.length - 1
-        return newPos
+        when {
+            isComplete && charAt(end) == ';' -> emitTo(end + 1, TYPE)
+            hasSlash -> emitTo(end, ERROR)
+            else -> emitTo(end, other)
+        }
     }
 
-    private class LanguageSmali : Language() {
-
-        init {
-            val opcodes = Opcode.values()
-            val size = opcodes.size
-            val keywords = arrayOfNulls<String>(size)
-            for (i in 0 until size)
-                keywords[i] = opcodes[i].name
-            setKeywords(keywords)
+    /** End of the number at [pos], or [pos] if there is none: `1abc` is a name. */
+    private fun numberEnd(): Int {
+        val start = if (text[pos] == '-') pos + 1 else pos
+        val isHex = charAt(start) == '0' && charAt(start + 1).lowercaseChar() == 'x'
+        val integerStart = if (isHex) start + 2 else start
+        var end = digitsEnd(integerStart, isHex)
+        var digits = end - integerStart
+        if (charAt(end) == '.' && charAt(end + 1) != '.') {
+            val fraction = end + 1
+            end = digitsEnd(fraction, isHex)
+            digits += end - fraction
         }
-
-        override fun complete(buf: ArrayList<String>, constraint: CharSequence): CharSequence {
-            if (constraint[0] != 'L')
-                return super.complete(buf, constraint)
-            var word = constraint.toString()
-            var i = word.indexOf(';')
-            if (i == -1) {
-                word = word.lowercase(Locale.getDefault())
-                if (word.startsWith("[")) {
-                    i = word.lastIndexOf('[')
-
-                }
-                for (type in Packages.getTypes()) {
-                    if (type.lowercase(Locale.getDefault()).startsWith(word))
-                        buf.add(type)
-                }
-                return word
-            }
-            var word1 = word.substring(i + 1)
-            if (word1.startsWith("->")) {
-                word1 = word1.substring(2).lowercase(Locale.getDefault())
-                val type = word.substring(0, i + 1)
-                for (m in Packages.getMembers(type)) {
-                    if (m.lowercase(Locale.getDefault()).startsWith(word1))
-                        buf.add(m)
-                }
-            }
-            return word1
+        if (digits == 0) return pos
+        if (charAt(end).lowercaseChar() == if (isHex) 'p' else 'e') {
+            val exponent = if (charAt(end + 1) == '-') end + 2 else end + 1
+            if (isDigit(charAt(exponent))) end = digitsEnd(exponent, isHex = false)
         }
+        if (charAt(end) in NUMBER_SUFFIXES) end++
+        return if (wordEnd(end) == end) end else pos
+    }
 
+    private fun digitsEnd(from: Int, isHex: Boolean): Int = endOfRun(from) { isDigit(it) || isHex && isHexDigit(it) }
+
+    /** A string, or a char literal of exactly one char. An escape that smali does not know makes it an error. */
+    private fun scanQuoted() {
+        val quote = text[pos]
+        var chars = 0
+        var isValid = true
+        var i = pos + 1
+        while (i < text.length && text[i] != quote && !isLineBreak(text[i])) {
+            if (text[i] == '\\') {
+                val length = escapeLength(i)
+                if (length == 0) isValid = false
+                i += maxOf(length, 1)
+            } else {
+                i++
+            }
+            chars++
+        }
+        val isClosed = charAt(i) == quote
+        if (isClosed && quote == '\'' && chars != 1) isValid = false
+        // one that is still being typed is no error yet
+        emitTo(if (isClosed) i + 1 else i, if (isValid || !isClosed) LITERAL else ERROR)
+    }
+
+    /** Length of the escape that starts at [backslash], or 0 if it is not valid. */
+    private fun escapeLength(backslash: Int): Int {
+        val c = charAt(backslash + 1)
+        return when {
+            c in "btnfr'\"\\" -> 2
+            c == 'u' && (2..5).all { isHexDigit(charAt(backslash + it)) } -> 6
+            else -> 0
+        }
+    }
+
+    override fun wordEnd(from: Int): Int {
+        var i = from
+        while (i < text.length) {
+            val length = namePartLength(i)
+            if (length == 0) break
+            i += length
+        }
+        return i
+    }
+
+    /** A name can contain `-`, but not the one of `->`. In backquotes, it can also contain spaces. */
+    private fun namePartLength(at: Int): Int {
+        val c = text[at]
+        return when {
+            c == '-' && charAt(at + 1) == '>' -> 0
+            c == '`' -> quotedNameLength(at)
+            isNameChar(c) -> 1
+            c.isHighSurrogate() && charAt(at + 1).isLowSurrogate() -> 2
+            else -> 0
+        }
+    }
+
+    private fun quotedNameLength(from: Int): Int {
+        val end = endOfRun(from + 1) { isNameChar(it) || it.isSurrogate() || Character.isSpaceChar(it) }
+        return if (charAt(end) == '`' && end > from + 1) end + 1 - from else 0
+    }
+
+    /** The chars of a "SimpleName" in the dex format. */
+    private fun isNameChar(c: Char): Boolean = when {
+        c.code < 0x80 -> isAsciiLetterOrDigit(c) || c in "$-_"
+        else -> c in '\u00a1'..'\u1fff' || c in '\u2010'..'\u2027' || c in '\u2030'..'\ud7ff' || c in '\ue000'..'\uffef'
+    }
+
+    private companion object {
+        const val PRIMITIVES = "ZBSCIJFD"
+        const val NUMBER_SUFFIXES = "LlSsTtFfDd"
+        val SPECIAL_NUMBERS = listOf("nan", "infinity", "-infinity").flatMap { listOf(it, it + "f", it + "d") }
+        val MAX_SPECIAL_NUMBER_LENGTH = SPECIAL_NUMBERS.maxOf { it.length }
+
+        val DIRECTIVES = WordTable(
+            buildMap {
+                putAll(
+                    words(
+                        PACKAGE,
+                        """class super implements source field method annotation subannotation enum registers locals
+                        local param line prologue epilogue catch catchall packed-switch sparse-switch array-data""",
+                    ),
+                )
+                put("restart local", PACKAGE)
+                words(
+                    PACKAGE,
+                    "field method annotation subannotation local param packed-switch sparse-switch array-data",
+                ).forEach { (word, type) -> put("end $word", type) }
+            },
+        )
+
+        /** Taken from the smali library, so that a new version brings its new instructions along. */
+        val WORDS = WordTable(
+            buildMap {
+                Opcode.values().filterNot { it.format.isPayloadFormat }.forEach { put(it.name, KEYWORD) }
+                AccessFlags.values().forEach { put(it.toString(), KEYWORD) }
+                HiddenApiRestriction.values().forEach { put(it.toString(), KEYWORD) }
+                for (type in MethodHandleType.STATIC_PUT..MethodHandleType.INVOKE_INTERFACE) put(MethodHandleType.toString(type), KEYWORD)
+                for (error in VerificationError.GENERIC..VerificationError.INSTANTIATION_ERROR) {
+                    VerificationError.getVerificationErrorName(error)?.let { put(it, KEYWORD) }
+                }
+                putAll(words(KEYWORD, "build runtime system no-error"))
+                putAll(words(LITERAL, "true false null"))
+            },
+        )
     }
 }

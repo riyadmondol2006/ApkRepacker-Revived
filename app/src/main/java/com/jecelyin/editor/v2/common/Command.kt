@@ -67,7 +67,6 @@ class Command(@JvmField val what: CommandEnum?) {
         REQUEST_FOCUS,
         HIGHLIGHT_ERROR,
         SHARE_CODE,
-        FORMAT_SOURCE,
         CLEAR_ERROR,
         CLEAR_WARNING,
         REFRESH_THEME

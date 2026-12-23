@@ -397,10 +397,6 @@ class EditorDelegate : IEditorDelegate, HighlightEditorView.OnEditStateChangedLi
             Command.CommandEnum.RELOAD_WITH_ENCODING -> reOpenWithEncoding(command.`object` as String?)
             Command.CommandEnum.REQUEST_FOCUS -> editText.requestFocus()
             Command.CommandEnum.SHARE_CODE -> shareCurrentContent()
-            Command.CommandEnum.FORMAT_SOURCE -> {
-                //formatSource();
-
-            }
             Command.CommandEnum.REFRESH_THEME -> if (mEditText != null) {
                 editText.setTheme(EditorPreferences.getInstance(mContext!!).editorTheme)
             }
