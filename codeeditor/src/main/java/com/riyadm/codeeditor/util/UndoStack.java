@@ -1,12 +1,12 @@
 /*
  * Apk Repacker Revived third-party notice:
- * Based on TextWarrior editor view (codeeditor module, via AndroLua+ and Apktool-android), https://sourceforge.net/projects/textwarrior/
+ * Based on TextWarrior editor view (codeeditor module, via AndroLua+), https://sourceforge.net/projects/textwarrior/
  * Copyright notices of that project:
  *   Copyright (c) 2011 Tah Wei Hoon.
  *   Copyright (c) 2013 Tah Wei Hoon.
  *   Androlua 1.0 Copyright (C) 2011 by Michal Kottman
  *   Androlua+ 3.0 Copyright (C) 2015-2016 by Nirenr
- * Licensed under the Apache License, Version 2.0, MIT License, GNU General Public License, version 2. The complete license texts are in
+ * Licensed under the Apache License, Version 2.0, and the MIT License. The complete license texts are in
  * third_party/licenses/ and in the app under About > Licenses & legal notices.
  * Changed for ApkRepacker and Apk Repacker Revived: moved to another package and changed.
  * The changes are recorded in the git history of this repository.
@@ -50,6 +50,8 @@ import java.util.LinkedList;
  * the affected characters are then copied over. This optimization exploits the
  * non-destructive nature of continuous edits in TextBuffer -- deleted characters
  * can be retrieved from the gap and inserted characters are trivially available.
+ * This only holds until the next different edit, so an entry is copied once, and
+ * no edit is merged into it afterwards.
  * For undo/redo of the topmost entry, only the gap boundaries of TextBuffer
  * need to be moved.
  */
@@ -143,9 +145,9 @@ public class UndoStack {
             Command c = _stack.get(_top - 1);
 
             if (c instanceof InsertCommand
-                    && c.merge(start, length, time)) {
+                    && c._data == null && c.merge(start, length, time)) {
                 mergeSuccess = true;
-            } else {
+            } else if (c._data == null) {
                 c.recordData();
             }
         }
@@ -172,9 +174,9 @@ public class UndoStack {
             Command c = _stack.get(_top - 1);
 
             if (c instanceof DeleteCommand
-                    && c.merge(start, length, time)) {
+                    && c._data == null && c.merge(start, length, time)) {
                 mergeSuccess = true;
-            } else {
+            } else if (c._data == null) {
                 c.recordData();
             }
         }
@@ -351,7 +353,7 @@ public class UndoStack {
             }
 
             if ((time - _lastEditTime) < MERGE_TIME
-                    && newStart == _start - _length - length + 1) {
+                    && newStart + length == _start) {
                 _start = newStart;
                 _length += length;
                 trimStack();

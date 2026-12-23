@@ -96,11 +96,15 @@ internal object TextDecoding {
             ?: open().bufferedReader(Charsets.ISO_8859_1).use(read)
     }
 
-    /** The detector's guess, or null if this device has no such charset or can't write it. */
+    /**
+     * The detector's guess, or null if this device has no such charset or can't write it. UTF-16 is
+     * never believed: without a byte order mark the detector sees it in short texts of one-byte
+     * charsets, and nearly every file of an even size decodes as UTF-16 without an error.
+     */
     private fun guessCharset(content: InputStream): Charset? = try {
         // One at a time: every detector fills the same static tables again when it's created.
         val name = synchronized(CharsetDetector) { CharsetDetector.detect(content.buffered()) }
-        Charset.forName(name).takeIf { it.canEncode() }
+        Charset.forName(name).takeIf { it.canEncode() && !it.name().startsWith("UTF-16") && !it.name().startsWith("UTF-32") }
     } catch (e: RuntimeException) {
         null
     }

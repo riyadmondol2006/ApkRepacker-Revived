@@ -2,6 +2,8 @@ package com.riyadm.apkrepacker.search
 
 import com.riyadm.apkrepacker.utils.common.DLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -31,9 +33,12 @@ class TextReplacer(query: TextQuery, replacement: String) {
 
     /**
      * Rewrites [files] on background threads; both lists of the report are in their order. A file
-     * without a match isn't touched. Cancelling stops between files, never within one.
+     * without a match isn't touched. Cancelling stops between files, never within one. Calls run one
+     * after the other: two that rewrite the same file at once would lose the changes of one.
      */
-    suspend fun replaceIn(files: List<File>): ReplaceReport = withContext(Dispatchers.IO) {
+    suspend fun replaceIn(files: List<File>): ReplaceReport = oneAtATime.withLock { rewriteAll(files) }
+
+    private suspend fun rewriteAll(files: List<File>): ReplaceReport = withContext(Dispatchers.IO) {
         val paths = files.distinct()
         // Links are resolved up front: they have to stay links, and a file that can be reached by
         // two of the paths must not be rewritten twice, let alone at the same time.
@@ -83,7 +88,8 @@ class TextReplacer(query: TextQuery, replacement: String) {
 
     /** Writes a new file next to [file] and renames it over it, so [file] is never half written. */
     private fun overwrite(file: File, content: ByteArray) {
-        val temp = File.createTempFile("replace", ".tmp", file.parentFile)
+        // Hidden, because aapt2 passes over such files, should the app be killed right now.
+        val temp = File.createTempFile(".replace", ".tmp", file.parentFile)
         var renamed = false
         try {
             temp.writeBytes(content)
@@ -122,5 +128,7 @@ class TextReplacer(query: TextQuery, replacement: String) {
 
     private companion object {
         const val TAG = "TextReplacer"
+
+        val oneAtATime = Mutex()
     }
 }

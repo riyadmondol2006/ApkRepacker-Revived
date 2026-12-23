@@ -58,19 +58,35 @@ class SignUtil internal constructor(
         schemes.notes.forEach { log.warn(it) }
         log.info("Signing with ${schemes.describe()} (minSdk ${schemes.minSdk}, targetSdk ${schemes.targetSdk ?: "unknown"})")
         log.info("Signing ${input.path}")
-        try {
-            runApkSigner(input, out, signature, schemes)
-        } catch (e: Exception) {
-            delete(out, signature)
-            log.warn("Signing failed: ${ApktoolEngine.describe(e)}", e)
-            return false
-        } catch (e: Error) {
-            delete(out, signature)
-            throw e
+        var failure = trySigning(input, out, signature, schemes)
+        if (schemes.v4) {
+            if (failure == null) {
+                log.info("Wrote the v4 signature ${signature.path}")
+            } else {
+                // A file of its own that only makes installing with adb faster: the APK is fine without it.
+                val reason = ApktoolEngine.describe(failure)
+                failure = trySigning(input, out, signature, schemes.copy(v4 = false))
+                if (failure == null) log.warn("No v4 signature: $reason")
+            }
         }
-        if (schemes.v4) log.info("Wrote the v4 signature ${signature.path}")
+        if (failure != null) {
+            log.warn("Signing failed: ${ApktoolEngine.describe(failure)}", failure)
+            return false
+        }
         log.info(environment.text(R.string.sign_done))
         return true
+    }
+
+    /** Null if it worked. Otherwise neither [out] nor [signature] is left. */
+    private fun trySigning(input: File, out: File, signature: File, schemes: Schemes): Exception? = try {
+        runApkSigner(input, out, signature, schemes)
+        null
+    } catch (e: Exception) {
+        delete(out, signature)
+        e
+    } catch (e: Error) {
+        delete(out, signature)
+        throw e
     }
 
     /** The schemes [sign] uses for [apk]: the wanted ones, plus those the APK can't be installed without. */
@@ -133,6 +149,8 @@ class SignUtil internal constructor(
                 .setV3SigningEnabled(schemes.v3)
                 .setV4SigningEnabled(schemes.v4)
                 .apply { if (schemes.v4) setV4SignatureOutputFile(signature) }
+                // Otherwise a v4 signature that can't be written goes unnoticed.
+                .setV4ErrorReportingEnabled(schemes.v4)
                 .setLibraryPageAlignmentBytes(LIBRARY_ALIGNMENT)
                 .setCreatedBy(CREATED_BY)
                 .build()

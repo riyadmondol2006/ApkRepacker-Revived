@@ -1,10 +1,10 @@
 /*
  * Apk Repacker Revived third-party notice:
- * Based on TextWarrior editor view (codeeditor module, via AndroLua+ and Apktool-android), https://sourceforge.net/projects/textwarrior/
+ * Based on TextWarrior editor view (codeeditor module, via AndroLua+), https://sourceforge.net/projects/textwarrior/
  * Copyright notices of that project:
  *   Androlua 1.0 Copyright (C) 2011 by Michal Kottman
  *   Androlua+ 3.0 Copyright (C) 2015-2016 by Nirenr
- * Licensed under the Apache License, Version 2.0, MIT License, GNU General Public License, version 2. The complete license texts are in
+ * Licensed under the Apache License, Version 2.0, and the MIT License. The complete license texts are in
  * third_party/licenses/ and in the app under About > Licenses & legal notices.
  * Changed for ApkRepacker and Apk Repacker Revived: moved to another package and changed.
  * The changes are recorded in the git history of this repository.
@@ -69,50 +69,29 @@ public abstract class ColorScheme {
         return color;
     }
 
-    // Currently, color scheme is tightly coupled with semantics of the token types
+    /**
+     * The color for the text of a span
+     *
+     * @param tokenType One of the constants of {@link Lexer}
+     */
     public int getTokenColor(int tokenType) {
-        Colorable element;
-        switch (tokenType) {
-            case Lexer.NORMAL:
-                element = Colorable.TEXT;
-                break;
-            case Lexer.KEYWORD:
-                element = Colorable.KEYWORD;
-                break;
-            case Lexer.NAME:
-                element = Colorable.NAME;
-                break;
-            case Lexer.COMMENT:
-                element = Colorable.COMMENT;
-                break;
-            case Lexer.SEPARATOR:
-                element = Colorable.SEPARATOR;
-                break;
-            case Lexer.LITERAL:
-                element = Colorable.LITERAL;
-                break;
-            case Lexer.OPERATOR:
-                element = Colorable.OPERATOR;
-                break;
-            case Lexer.UNKNOWN:
-            case Lexer.ERROR:
-                element = Colorable.ERROR;
-                break;
-            case Lexer.PACKAGE:
-                element = Colorable.PACKAGE;
-                break;
-            case Lexer.TYPE:
-                element = Colorable.TYPE;
-                break;
-            case Lexer.STRING:
-                element = Colorable.STRING;
-                break;
-            default:
-                TextWarriorException.fail("Invalid token type");
-                element = Colorable.TEXT;
-                break;
-        }
-        return getColor(element);
+        return getColor(elementFor(tokenType));
+    }
+
+    private static Colorable elementFor(int tokenType) {
+        return switch (tokenType) {
+            case Lexer.KEYWORD -> Colorable.KEYWORD;
+            case Lexer.OPERATOR -> Colorable.OPERATOR;
+            case Lexer.NAME -> Colorable.NAME;
+            case Lexer.LITERAL -> Colorable.LITERAL;
+            case Lexer.COMMENT -> Colorable.COMMENT;
+            case Lexer.SEPARATOR -> Colorable.SEPARATOR;
+            case Lexer.PACKAGE -> Colorable.PACKAGE;
+            case Lexer.TYPE -> Colorable.TYPE;
+            case Lexer.STRING -> Colorable.STRING;
+            case Lexer.ERROR, Lexer.UNKNOWN -> Colorable.ERROR;
+            default -> Colorable.TEXT;
+        };
     }
 
     /**

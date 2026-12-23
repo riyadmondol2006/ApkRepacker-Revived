@@ -69,6 +69,11 @@ class FindFragment : Fragment(),
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val b = binding ?: return
+        // The options sheet of a result is still open after a rotation.
+        savedInstanceState?.let { state ->
+            selectedFile = state.getString(SELECTED_FILE)?.let(::File)
+            searchText = state.getString(SEARCH_TEXT)
+        }
 
         b.actionSearch.setOnClickListener { openSearchSettings() }
         b.actionFindReplace.setOnClickListener { openReplaceInFiles() }
@@ -79,6 +84,12 @@ class FindFragment : Fragment(),
             applyExpressiveMotion()
             FastScrollerBuilder(this).useMd2Style().build()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(SELECTED_FILE, selectedFile?.path)
+        outState.putString(SEARCH_TEXT, searchText)
     }
 
     override fun onDestroyView() {
@@ -168,9 +179,7 @@ class FindFragment : Fragment(),
     }
 
     private fun openSearchSettings() {
-        val searchFragment = SearchSettingsFragment()
-        searchFragment.setItemClickListener(this)
-        FragmentUtils.add(searchFragment, childFragmentManager, R.id.fragment_container, SearchSettingsFragment.TAG)
+        FragmentUtils.add(SearchSettingsFragment(), childFragmentManager, R.id.fragment_container, SearchSettingsFragment.TAG)
     }
 
     private fun openReplaceInFiles() {
@@ -212,11 +221,7 @@ class FindFragment : Fragment(),
     override fun onTitleClick(file: String, id: Int, holder: ParentViewHolder) {
         selectedFile = File(file)
         mHolder = holder
-        FindFileOptionDialogFragment.newInstance().also {
-            it.setItemClickListener(this)
-            it.setIsStringMode(true)
-            it.show(parentFragmentManager, FindFileOptionDialogFragment.TAG)
-        }
+        FindFileOptionDialogFragment.newInstance(stringsMode = true).show(childFragmentManager, FindFileOptionDialogFragment.TAG)
     }
 
     override fun onReplaced() {
@@ -240,10 +245,7 @@ class FindFragment : Fragment(),
 
     override fun onLongClick(item: FileHolder, position: Int) {
         selectedFile = item.file
-        FindFileOptionDialogFragment.newInstance().also {
-            it.setItemClickListener(this)
-            it.show(childFragmentManager, FindFileOptionDialogFragment.TAG)
-        }
+        FindFileOptionDialogFragment.newInstance(stringsMode = false).show(childFragmentManager, FindFileOptionDialogFragment.TAG)
     }
 
     private fun openInEditor(file: File) {
@@ -304,6 +306,8 @@ class FindFragment : Fragment(),
 
     companion object {
         private const val TAG = "FindFragment"
+        private const val SELECTED_FILE = "selected_file"
+        private const val SEARCH_TEXT = "search_text"
 
         /** Matching lines shown at most; a search for a common word can find millions. */
         private const val MAX_RESULTS = 5000

@@ -18,6 +18,7 @@ import java.io.File
 import java.io.IOException
 import java.math.BigInteger
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
@@ -192,6 +193,19 @@ class ApkSigningTest {
         assertTrue(result.allErrors.toString(), result.isVerified && result.isVerifiedUsingV4Scheme)
         assertTrue(log.of(Level.INFO).any { signature.path in it })
         assertEquals(environment.text(R.string.sign_done), log.of(Level.INFO).last())
+    }
+
+    /** Only installing over adb uses it, so the APK is still delivered. */
+    @Test
+    fun signsWithoutAV4SignatureThatCannotBeWritten() {
+        signer.v4SigningEnabled = true
+        Files.createSymbolicLink(signature.toPath(), File(folder.root, "missing/x").toPath())
+        assertTrue(signer.sign(TestApks.create(File(folder.root, "in.apk")), out, 14, log))
+        assertVerifies(out, "v1", "v2", "v3")
+        assertFalse(Files.exists(signature.toPath(), LinkOption.NOFOLLOW_LINKS))
+        val warning = log.of(Level.WARNING).single()
+        assertTrue(warning, warning.startsWith("No v4 signature: "))
+        assertTrue(log.of(Level.INFO).none { signature.path in it })
     }
 
     @Test

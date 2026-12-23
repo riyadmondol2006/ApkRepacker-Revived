@@ -1,12 +1,12 @@
 /*
  * Apk Repacker Revived third-party notice:
- * Based on TextWarrior editor view (codeeditor module, via AndroLua+ and Apktool-android), https://sourceforge.net/projects/textwarrior/
+ * Based on TextWarrior editor view (codeeditor module, via AndroLua+), https://sourceforge.net/projects/textwarrior/
  * Copyright notices of that project:
  *   Copyright (c) 2011 Tah Wei Hoon.
  *   Copyright (c) 2013 Tah Wei Hoon.
  *   Androlua 1.0 Copyright (C) 2011 by Michal Kottman
  *   Androlua+ 3.0 Copyright (C) 2015-2016 by Nirenr
- * Licensed under the Apache License, Version 2.0, MIT License, GNU General Public License, version 2. The complete license texts are in
+ * Licensed under the Apache License, Version 2.0, and the MIT License. The complete license texts are in
  * third_party/licenses/ and in the app under About > Licenses & legal notices.
  * Changed for ApkRepacker and Apk Repacker Revived: moved to another package and changed.
  * The changes are recorded in the git history of this repository.
@@ -871,24 +871,6 @@ public abstract class FreeScrollingTextField extends View implements Document.Te
         Pair currSpan = spans.get(spanIndex++);
         int spanOffset = spanShift.map(currSpan.getFirst());
         Pair nextSpan = spanIndex < spans.size() ? spans.get(spanIndex++) : null;
-        /*
-        ColorScheme.Colorable currType = currSpan.getSecond();
-        ColorScheme.Colorable lastType = currType;
-
-        boolean isError = false;
-        if (currType.equals(ColorScheme.Colorable.KEYWORD)) {
-            mTextPaint.setTypeface(_boldTypeface);
-        } else if (currType.equals(ColorScheme.Colorable.COMMENT)) {
-            mTextPaint.setTypeface(_italicTypeface);
-        } else if (currType.equals(ColorScheme.Colorable.ERROR)) {
-            isError = true;
-            mTextPaint.setTypeface(_defTypeface);
-        } else {
-            mTextPaint.setTypeface(_defTypeface);
-        }
-
-
-         */
         int spanColor = mColorScheme.getTokenColor(currSpan.second);
        mTextPaint.setColor(spanColor);
 

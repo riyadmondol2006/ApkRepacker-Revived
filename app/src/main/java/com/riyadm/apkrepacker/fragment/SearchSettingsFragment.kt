@@ -33,7 +33,6 @@ class SearchSettingsFragment : Fragment() {
     private lateinit var prefs: PreferenceHelper
     private lateinit var database: ITabDatabase
     private var suggestions: CustomAdapter? = null
-    private var listener: ItemClickListener? = null
 
     private var path: String? = null
     private var filesMode = false
@@ -109,10 +108,6 @@ class SearchSettingsFragment : Fragment() {
         super.onDestroyView()
     }
 
-    fun setItemClickListener(listener: ItemClickListener?) {
-        this.listener = listener
-    }
-
     private fun loadPrefs() {
         filesMode = prefs.isFilesMode
         regex = prefs.isRegexMode
@@ -143,7 +138,8 @@ class SearchSettingsFragment : Fragment() {
         rememberQuery(query, filesMode)
 
         val root = File(folder.ifEmpty { ProjectUtils.getCurrentPath().orEmpty() }.ifEmpty { ProjectUtils.getProjectPath() })
-        listener?.let {
+        // Asked for each time: after a rotation both fragments are new.
+        (parentFragment as? ItemClickListener)?.let {
             if (textQuery == null) it.onSearchFileNames(root, query, extensions)
             else it.onSearchText(TextSearch(textQuery, root, extensions, recursively))
             parentFragmentManager.beginTransaction().remove(this).commit()

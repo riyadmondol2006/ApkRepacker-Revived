@@ -103,4 +103,18 @@ class SearchEncodingTest : SearchTestBase() {
         assertNothing(search("text"))
         assertTrue(File(root, "a.txt").length() > 32 * 1024 * 1024)
     }
+
+    /** The detector takes many short texts in an old Cyrillic charset for UTF-16. */
+    @Test
+    fun oldCyrillicTextIsNotUtf16() {
+        val charset = Charset.forName("windows-1251")
+        val words = "Удалить Открыть файл Отмена Настройки Готово Поиск Ошибка".split(' ')
+        for (first in words) for (second in words) {
+            val text = "item_0=$first\r\nitem_1=$second\r\n"
+            val file = file("a.txt", text, charset)
+            assertEquals(listOf(1, 2), search("item_").lineNumbers())
+            replace(TextQuery("^", regex = true), "# ", file)
+            assertEquals("# item_0=$first\r\n# item_1=$second\r\n", file.readBytes().toString(charset))
+        }
+    }
 }

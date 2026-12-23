@@ -224,4 +224,112 @@ class DocumentTest {
             }
         }
     }
+
+    private fun Document.toText() = subSequence(0, textLength - 1).toString()
+
+    private fun Document.type(text: String, at: Int, time: Long) = insert(text.toCharArray(), at, time, true)
+
+    @Test
+    fun undoGivesBackWhatWasThere() {
+        val document = document("abcdef")
+        document.delete(0, 3, 2 * SECOND, true)
+        document.type("x", 0, 4 * SECOND)
+        document.undo()
+        assertEquals("def", document.toText())
+        document.type("y", 0, 6 * SECOND)
+        document.undo()
+        document.undo()
+        assertEquals("abcdef", document.toText())
+    }
+
+    @Test
+    fun quickDeletionsAreUndoneTogether() {
+        val document = document("abcdef")
+        for ((step, at) in listOf(5, 4, 3).withIndex()) document.delete(at, 1, SECOND + step, true)
+        // Not next to the others.
+        document.delete(1, 1, SECOND + 3, true)
+        assertEquals("ac", document.toText())
+        document.undo()
+        assertEquals("abc", document.toText())
+        document.undo()
+        assertEquals("abcdef", document.toText())
+    }
+
+    @Test
+    fun linesAreRightAfterAnUndo() {
+        val document = document("abc\nd\ne\nf")
+        document.delete(0, 3, SECOND, true)
+        assertEquals(1, document.getLineOffset(1))
+        assertEquals(3, document.getLineOffset(2))
+        document.undo()
+        assertEquals(4, document.getLineOffset(1))
+        assertEquals(6, document.getLineOffset(2))
+        assertEquals(2, document.findLineNumber(6))
+    }
+
+    /** Edits a second or more apart are steps of their own, which undo and redo go through one by one. */
+    @Test
+    fun undoAndRedoGoThroughEveryText() = repeat(20_000) { seed ->
+        val random = Random(seed)
+        val document = document(shortText(random))
+        val texts = arrayListOf(document.toText())
+        var now = 0
+        repeat(12) { step ->
+            when (random.nextInt(4)) {
+                0 -> if (now > 0) document.undo().also { now-- }
+                1 -> if (now < texts.lastIndex) document.redo().also { now++ }
+                else -> {
+                    edit(document, random, (step + 1) * 2 * SECOND)
+                    while (texts.lastIndex > now) texts.removeAt(texts.lastIndex)
+                    texts += document.toText()
+                    now++
+                }
+            }
+            assertEquals("seed $seed, step $step", texts[now], document.toText())
+            assertLines("seed $seed, step $step", document)
+        }
+    }
+
+    /** Quick edits may be merged into one step, but no step may lose or invent text. */
+    @Test
+    fun quickEditsCanAllBeUndoneAndRedone() = repeat(20_000) { seed ->
+        val random = Random(seed)
+        val document = document(shortText(random))
+        val before = document.toText()
+        var time = SECOND
+        repeat(10) {
+            if (random.nextInt(4) == 0) document.undo()
+            time += if (random.nextInt(3) == 0) 2 * SECOND else 1
+            edit(document, random, time)
+        }
+        val after = document.toText()
+        while (document.canUndo()) document.undo()
+        assertEquals("seed $seed", before, document.toText())
+        while (document.canRedo()) document.redo()
+        assertEquals("seed $seed", after, document.toText())
+        assertLines("seed $seed", document)
+    }
+
+    private fun shortText(random: Random) =
+        String(CharArray(3 + random.nextInt(10)) { if (random.nextInt(3) == 0) '\n' else 'a' + it })
+
+    private fun edit(document: Document, random: Random, time: Long) {
+        val length = document.textLength - 1
+        val at = random.nextInt(length + 1)
+        when {
+            at == length || random.nextBoolean() -> document.type("x\ny".take(1 + random.nextInt(3)), at, time)
+            else -> document.delete(at, 1 + random.nextInt(minOf(3, length - at)), time, true)
+        }
+    }
+
+    private fun assertLines(message: String, document: Document) {
+        val text = document.toText()
+        val starts = listOf(0) + text.indices.filter { text[it] == '\n' }.map { it + 1 }
+        assertEquals(message, starts, starts.indices.map { document.getLineOffset(it) })
+        for (offset in 0..text.length) assertEquals(message, starts.count { it <= offset } - 1, document.findLineNumber(offset))
+    }
+
+    private companion object {
+        const val SECOND = 1_000_000_000L
+    }
 }

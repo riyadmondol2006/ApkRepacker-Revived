@@ -1,10 +1,10 @@
 /*
  * Apk Repacker Revived third-party notice:
- * Based on TextWarrior editor view (codeeditor module, via AndroLua+ and Apktool-android), https://sourceforge.net/projects/textwarrior/
+ * Based on TextWarrior editor view (codeeditor module, via AndroLua+), https://sourceforge.net/projects/textwarrior/
  * Copyright notices of that project:
  *   Androlua 1.0 Copyright (C) 2011 by Michal Kottman
  *   Androlua+ 3.0 Copyright (C) 2015-2016 by Nirenr
- * Licensed under the Apache License, Version 2.0, MIT License, GNU General Public License, version 2. The complete license texts are in
+ * Licensed under the Apache License, Version 2.0, and the MIT License. The complete license texts are in
  * third_party/licenses/ and in the app under About > Licenses & legal notices.
  * Changed for ApkRepacker and Apk Repacker Revived: moved to another package and changed.
  * The changes are recorded in the git history of this repository.
@@ -480,7 +480,8 @@ public class TextBuffer implements CharSequence
 		}
 
 		_gapStartIndex += displacement;
-		_cache.invalidateCache(realToLogicalIndex(_gapStartIndex - 1) + 1);
+		// everything from the first char that came or went
+		_cache.invalidateCache(_gapStartIndex - Math.max(displacement, 0));
 	}
 
 	//does NOT skip the gap when examining consecutive positions
