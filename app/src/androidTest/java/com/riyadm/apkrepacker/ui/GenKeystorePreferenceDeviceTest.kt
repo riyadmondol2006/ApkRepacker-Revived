@@ -11,6 +11,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.material.appbar.AppBarLayout
 import com.riyadm.apkrepacker.R
 import com.riyadm.apkrepacker.activity.EditorSettingsActivity
 import com.riyadm.apkrepacker.fragment.SettingsFragment
@@ -36,14 +37,10 @@ class GenKeystorePreferenceDeviceTest {
 
     private fun openAndClose(scenario: ActivityScenario<EditorSettingsActivity>) {
         scenario.onActivity { activity ->
+            // Scrolling with a finger does this. Expanded, it pushes the end of the list off the screen.
+            activity.findViewById<AppBarLayout>(R.id.app_bar).setExpanded(false, false)
             val settings = activity.supportFragmentManager.fragments.filterIsInstance<SettingsFragment>().single()
             settings.scrollToPreference("gen_key")
-        }
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        // On a small screen only a part of the entry may show at the edge by now.
-        scenario.onActivity { activity ->
-            val list = activity.supportFragmentManager.fragments.filterIsInstance<SettingsFragment>().single().listView
-            list.scrollBy(0, list.height / 3)
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         onView(withText(R.string.gen_key_title)).perform(click())
