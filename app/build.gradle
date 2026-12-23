@@ -633,23 +633,11 @@ def arscLibJar = tasks.register('arscLibJar', Jar) {
     destinationDirectory = layout.buildDirectory.dir('arsclib')
 }
 
-// The editor's ANTLR lexers and parsers (libs/lexer/README.md) without the JSON grammar, which had
-// no license; the app generates its own from src/main/antlr/JSON.g4.
-def lexerJar = tasks.register('lexerJar', Jar) {
-    from(zipTree(file('libs/lexer/lexer.jar'))) {
-        exclude 'com/a4455jkjh/lexer/JSON*'
-    }
-    archiveFileName = 'lexer-android.jar'
-    destinationDirectory = layout.buildDirectory.dir('lexer')
-}
-
 dependencies {
     coreLibraryDesugaring libs.desugar.jdk.libs.nio
 
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation files(arscLibJar)
-    implementation files(lexerJar)
-    implementation libs.antlr4.runtime
     // apktool 3 (decode/build). Android ships org.xmlpull.v1 itself.
     implementation(libs.apktool.lib) {
         exclude group: 'xmlpull', module: 'xmlpull'

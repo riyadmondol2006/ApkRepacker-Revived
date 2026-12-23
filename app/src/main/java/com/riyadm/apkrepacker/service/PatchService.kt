@@ -224,7 +224,6 @@ class PatchService : Service(), IPatchContext, IRulesInfo {
     private fun buildProjectHelper(projectDir: String): ProjectHelper = ProjectHelper().apply {
         mContext = applicationContext
         mProject = projectDir
-        // With the separator: ADD_FILES (EXTRACT) appends a file name to it.
         mDataPath = applicationContext.filesDir.path + File.separator
         // Internal: externalCacheDir can be null (no shared storage), and EXECUTE_DEX loads its dex
         // from here; the patch zip copy (see PatchZip) goes here too.

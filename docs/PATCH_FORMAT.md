@@ -41,14 +41,16 @@ The file is read line by line. The rules of the game:
 - A **keyword** inside a rule looks like `KEYWORD:`. **Its value is on the next
   line**, not on the same line. This is the single most common mistake — put the
   value on its own line.
-- Blank lines are ignored. Lines starting with `#` are comments (outside rules;
-  inside a `REPLACE:` block a `#` line is replacement text, e.g. a smali comment).
+- Blank lines between rules, keywords and values are ignored, and so are lines
+  starting with `#` (comments). Where a value is expected, a `#` line is the
+  value, e.g. a smali comment in a `MATCH:` or `REPLACE:` block.
 - Leading and trailing spaces around tags, keywords and values are trimmed, so
   indentation is fine. Tags and keywords are case-sensitive: `[MATCH_REPLACE]`,
   not `[match_replace]`.
 - The file is UTF-8 (a BOM is fine) with LF or CRLF line endings.
 - A rule that is not closed ends where the next rule starts (the missing
-  `[/RULE]` is reported). An unsupported rule is reported once and skipped.
+  `[/RULE]` is reported). An unsupported rule is reported once and skipped. A rule
+  that lacks a required value is reported and left out.
 
 ```
 [AUTHOR]
@@ -65,7 +67,7 @@ Put these three at the top. All are optional but recommended.
 |---|---|---|
 | `[MIN_ENGINE_VER]` | a number, e.g. `2` | Minimum engine version the patch needs. The current engine is version **2**. |
 | `[AUTHOR]` | free text | Who wrote the patch (shown for credit). |
-| `[PACKAGE]` | a package name or `*` | Which app the patch targets. `*` (or `ALL`) means any app. |
+| `[PACKAGE]` | a package name or `*` | Which app the patch is made for. `*` (or `ALL`) means any app. For another app the log shows a note; the rules still run. |
 
 ```
 [MIN_ENGINE_VER]
@@ -110,16 +112,23 @@ Many rules take a `TARGET:`. A target can be:
 
 You can combine selectors, e.g. `[ACTIVITIES][LAUNCHER_ACTIVITIES]`.
 
+Files are visited from the top of the project down, a folder's own files before
+those in its subfolders, and the smali folders in the order `smali`,
+`smali_classes2`, `smali_classes3`, … "The first matching file" means the first in
+that order.
+
+A path that leads out of the project (`../…`) is refused, and links inside the
+project are not followed.
+
 ### Variables
 
-A `MATCH_ASSIGN` rule can capture text into a variable. Anywhere later you can
-expand it with `${NAME}`. Regex capture groups are available as `${GROUP1}`,
+A `MATCH_ASSIGN` rule can capture text into a variable. Later rules expand it with
+`${NAME}` in `MATCH:`, `REPLACE:`, `ASSIGN:`, `PARAM:`, `SOURCE:` and `TARGET:`, but
+not in `NAME:` and `GOTO:`. Regex capture groups are available as `${GROUP1}`,
 `${GROUP2}`, … inside `REPLACE:` and `ASSIGN:` values.
 
-Variables last for one run of the Patcher, so a patch can use what an earlier
-patch of the same run assigned. A `${NAME}` in a `TARGET:` is expanded when the
-patch is read, before any of its rules run, so there it only sees variables from
-earlier patches.
+A variable is expanded when the rule that uses it runs. Variables last for one run
+of the Patcher, so a patch can use what an earlier patch of the same run assigned.
 
 ---
 
@@ -204,7 +213,7 @@ my_label
 |---|---|
 | `SOURCE:` | a path inside the patch zip |
 | `TARGET:` | where to write it in the project |
-| `EXTRACT:` | `true` to treat `SOURCE` as a nested zip and unpack it |
+| `EXTRACT:` | `true` to treat `SOURCE` as a nested zip and unpack it into the project root. `TARGET:` is still required, but its value is not used |
 
 ```
 [ADD_FILES]
@@ -217,7 +226,8 @@ smali/com/example/Fix.smali
 
 ### `[REMOVE_FILES]` — delete files or folders
 
-List one path per line under `TARGET:`.
+List one path per line under `TARGET:`. A folder is deleted with everything in it.
+Wildcards and selectors don't work here.
 
 ```
 [REMOVE_FILES]
@@ -231,13 +241,17 @@ res/drawable/splash.png
 
 `SOURCE:` is a zip inside the patch. Its files are copied into the project; the entries of its
 `res/values/public.xml` get new IDs after the project's highest ID of the same type, and its other
-`res/values*/` files are merged into the project's files of the same name. References to the
-renumbered IDs in the bundle's smali are updated too.
+`res/values*/` files are merged into the project's files of the same name. A resource the project
+already has, with the same type and name, keeps the project's ID. References to the renumbered IDs in
+the bundle's smali files are updated too; other files are copied as they are.
+
+Both the project and the bundle need a `res/values/public.xml`. Without one nothing is merged.
 
 ### `[SIGNATURE_REVISE]` — fill signature placeholders
 
 For a target smali file, substitutes `%PACKAGE_NAME%` and `%RSA_DATA%` with the
-project's values. Used by signature-verification patches.
+project's values. Used by signature-verification patches. `TARGET:` may be repeated
+for several files.
 
 ### `[EXECUTE_DEX]` — run code shipped in the patch
 
