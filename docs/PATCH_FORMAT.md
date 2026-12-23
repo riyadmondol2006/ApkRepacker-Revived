@@ -50,7 +50,8 @@ The file is read line by line. The rules of the game:
 - The file is UTF-8 (a BOM is fine) with LF or CRLF line endings.
 - A rule that is not closed ends where the next rule starts (the missing
   `[/RULE]` is reported). An unsupported rule is reported once and skipped. A rule
-  that lacks a required value is reported and left out.
+  that lacks a required value is reported and left out. A blank line in place of a
+  value is an empty value, which means `false` for a `true`/`false` keyword.
 
 ```
 [AUTHOR]
@@ -117,8 +118,8 @@ those in its subfolders, and the smali folders in the order `smali`,
 `smali_classes2`, `smali_classes3`, … "The first matching file" means the first in
 that order.
 
-A path that leads out of the project (`../…`) is refused, and links inside the
-project are not followed.
+A path that leads out of the project (`../…`) is refused, and wildcards don't
+follow links.
 
 ### Variables
 
@@ -242,7 +243,7 @@ res/drawable/splash.png
 `SOURCE:` is a zip inside the patch. Its files are copied into the project; the entries of its
 `res/values/public.xml` get new IDs after the project's highest ID of the same type, and its other
 `res/values*/` files are merged into the project's files of the same name. A resource the project
-already has, with the same type and name, keeps the project's ID. References to the renumbered IDs in
+already has, with the same type and name, keeps the project's ID and value; the bundle's is left out. References to the renumbered IDs in
 the bundle's smali files are updated too; other files are copied as they are.
 
 Both the project and the bundle need a `res/values/public.xml`. Without one nothing is merged.

@@ -107,7 +107,7 @@ internal class PatchReader(input: InputStream, private val context: IPatchContex
                 val value = singleValue(syntax)
                 if (keyword.text == RuleSyntax.NAME) {
                     // Only jumps need the name: without it the rule still works.
-                    if (value == null) cannotParse(keyword) else body.name = value.text
+                    if (value == null) cannotParse(keyword) else body.name = value.text.ifEmpty { null }
                     return true
                 }
                 if (value == null || (kind == ValueKind.NUMBER && value.text.toIntOrNull() == null)) {
@@ -121,9 +121,15 @@ internal class PatchReader(input: InputStream, private val context: IPatchContex
         return true
     }
 
+    /**
+     * The next line with text. If the rule's next keyword or its end comes first, a blank line before
+     * that is an empty value: patches leave a REGEX open to say no, or a TARGET that isn't used.
+     * Null when there is no line for a value at all.
+     */
     private fun singleValue(syntax: RuleSyntax): PatchLine? {
-        val line = lines.skipWhile { it.isBlank }
-        return if (line == null || endsValue(syntax, line)) null else lines.next()
+        val blank = lines.peek()?.takeIf { it.isBlank }
+        val line = lines.skipWhile { it.isBlank } ?: return null
+        return if (endsValue(syntax, line)) blank else lines.next()
     }
 
     private fun readBlock(syntax: RuleSyntax, kind: ValueKind, into: MutableList<PatchLine>) {

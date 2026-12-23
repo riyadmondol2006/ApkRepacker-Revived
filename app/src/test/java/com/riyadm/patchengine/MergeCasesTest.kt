@@ -123,6 +123,8 @@ class MergeCasesTest {
         val result = project().apply { inPatch["b.zip"] = zipOf(*bundle) }.apply(merge, times = 2)
         assertEquals(mergedTable, result.texts["res/values/public.xml"])
         assertEquals(mergedSmali, result.texts["smali/p/A.smali"])
+        // aapt2 refuses a second <string name="p1">.
+        assertEquals(project().apply { inPatch["b.zip"] = zipOf(*bundle) }.apply(merge).texts, result.texts)
     }
 
     @Test
@@ -164,5 +166,62 @@ class MergeCasesTest {
             "res/values/public.xml" to "<!DOCTYPE r [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><resources>&e;</resources>",
         )
         case.apply(merge).also { it.assertLog("H 1", "E general_error(…") }.assertUnchanged(case)
+    }
+
+    @Test
+    fun resourcesTheProjectHasAreLeftOut() {
+        val case = EngineCase(
+            "res/values/public.xml" to table(public("string", "app_name", "0x7f010000")),
+            "res/values/strings.xml" to strings,
+            "res/values/arrays.xml" to "<resources>\n    <string-array name=\"l\">\n        <item>1</item>\n    </string-array>\n</resources>\n",
+        )
+        case.inPatch["b.zip"] = zipOf(
+            "res/values/public.xml" to table(public("string", "app_name", "0x7f050000"), public("string", "p", "0x7f050001")),
+            "res/values/strings.xml" to "<resources>\n    <!-- one -->\n    <string name=\"app_name\">Not <b>this</b></string>\n" +
+                "    <string name=\"p\">P</string>\n</resources>",
+            // In a file of its own it would be double as well.
+            "res/values/more.xml" to "<resources>\n    <item type=\"string\" name=\"p\">P</item>\n    <array name=\"l\"/>\n" +
+                "    <bool name=\"l\">true</bool>\n</resources>\n",
+            // Another language is another resource.
+            "res/values-ru/strings.xml" to "<resources><string name=\"app_name\">Имя</string></resources>",
+        )
+        val result = case.apply(merge)
+        result.assertFiles(
+            "res/values/public.xml" to table(public("string", "app_name", "0x7f010000"), public("string", "p", "0x7f010001")),
+            "res/values/strings.xml" to "<resources>\n    <string name=\"app_name\">App</string>\n    <!-- one -->\n" +
+                "    <string name=\"p\">P</string>\n</resources>\n",
+            "res/values/arrays.xml" to case.project.getValue("res/values/arrays.xml").decodeToString(),
+            "res/values/more.xml" to "<resources>\n    <bool name=\"l\">true</bool>\n</resources>\n",
+            "res/values-ru/strings.xml" to "<resources><string name=\"app_name\">Имя</string></resources>",
+        )
+        result.assertLog(
+            "H 1", "res/values/strings.xml: kept the project's string/app_name",
+            "res/values/more.xml: kept the project's array/l, string/p",
+        )
+    }
+
+    @Test
+    fun commentsAndCDataAreNoTags() {
+        val comment = "<!-- </resources> -->"
+        assertEquals("<resources>\n<a/>\n</resources>\n$comment", joined("<resources>\n</resources>\n$comment", "<resources><a/></resources>"))
+        assertEquals("<resources>\n<a/>\n</resources>", joined("<resources>\n</resources>", "<resources><a/></resources>\n$comment"))
+        val text = "<string name=\"s\"><![CDATA[</resources><string name=\"t\">]]></string>"
+        assertEquals("<resources>\n$text\n</resources>", joined("<resources>\n</resources>", "<resources>$text</resources>"))
+    }
+
+    @Test
+    fun newIdsStayInTheAppsPackage() {
+        fun ids(vararg existing: String): String? {
+            val case = EngineCase("res/values/public.xml" to table(*existing))
+            case.inPatch["b.zip"] = zipOf(
+                "res/values/public.xml" to table(public("string", "n", "0x7f050000"), public("anim", "f", "0x7f060000")),
+            )
+            return case.apply(merge).texts["res/values/public.xml"]
+        }
+        val app = public("string", "a", "0x7f0b0003")
+        val split = public("string", "b", "0x80010001")
+        assertEquals(table(app, split, public("string", "n", "0x7f0b0004"), public("anim", "f", "0x7f0c0000")), ids(app, split))
+        val library = public("string", "a", "0x02010000")
+        assertEquals(table(library, public("string", "n", "0x02010001"), public("anim", "f", "0x02020000")), ids(library))
     }
 }

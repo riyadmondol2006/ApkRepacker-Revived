@@ -171,4 +171,14 @@ class TargetAndVariableCasesTest {
     }
 
     // endregion
+
+    @Test
+    fun referencesInsideOrBehindOtherTextWithTheSameStart() {
+        fun replacement(text: String) = EngineCase("a" to "f(q)").apply { variables["V"] = "v" }
+            .apply(mr("a", "f\\((\\w)\\)", true, text)).texts["a"]
+        assertEquals("`\${m[q]}`", replacement("`\${m[\${GROUP1}]}`"))
+        assertEquals("a = \"\${\";\nb = \"q\"", replacement("a = \"\${\";\nb = \"\${GROUP1}\""))
+        assertEquals("\${x} v \${", replacement("\${x} \${V} \${"))
+        assertEquals("\${\${x}} v}", replacement("\${\${x}} \${V}}"))
+    }
 }

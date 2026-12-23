@@ -14,7 +14,7 @@ import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
 
-/** `[ADD_FILES]`: copies a file of the patch to [target], or unpacks it into the project folder. */
+/** `[ADD_FILES]`: copies a file of the patch to [target], or unpacks it into the project folder, whatever [target] says. */
 internal class AddFilesRule(
     startLine: Int,
     name: String?,
@@ -27,7 +27,7 @@ internal class AddFilesRule(
 
     override fun run(run: RuleRun): String? {
         if (source == null) throw RuleProblem(R.string.patch_error_no_source_file)
-        if (target == null) throw RuleProblem(R.string.patch_error_no_target_file)
+        if (target == null || (target.isEmpty() && !extract)) throw RuleProblem(R.string.patch_error_no_target_file)
         run.context.info("Start Adding new files/folder", false)
         val entry = run.patchEntry(run.expand(source))
         val destination = when {
@@ -70,7 +70,7 @@ internal class RemoveFilesRule(
         if (targets.isEmpty()) throw RuleProblem(R.string.patch_error_no_target_file)
         for (target in targets) {
             val path = run.expand(target)
-            val file = run.project.resolve(path)
+            val file = run.project.resolveEntry(path)
             if (file == null) {
                 run.context.error(R.string.general_error, unsafeTargetText(target))
                 continue

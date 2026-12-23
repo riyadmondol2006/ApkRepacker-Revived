@@ -39,9 +39,11 @@ internal class Template private constructor(private val parts: List<Part>) {
             val parts = ArrayList<Part>()
             var done = 0
             while (true) {
-                val start = text.indexOf(START, done)
-                val end = if (start < 0) -1 else text.indexOf(END, start)
+                val first = text.indexOf(START, done)
+                val end = if (first < 0) -1 else text.indexOf(END, first)
                 if (end < 0) break
+                // The innermost one: in code like `${m[${GROUP1}]}`, or after a lone `${`, the outer one is just text.
+                val start = text.lastIndexOf(START, end)
                 val name = text.substring(start + START.length, end)
                 val reference = variable(name)?.let(::Text) ?: groupNamed(name, groupCount)
                 if (reference != null) {

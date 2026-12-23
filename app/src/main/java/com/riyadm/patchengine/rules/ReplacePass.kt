@@ -12,6 +12,7 @@ import com.riyadm.patchengine.search.TextPattern
 import com.riyadm.patchengine.search.replaceIn
 import com.riyadm.patchengine.unsafeTargetText
 import com.riyadm.patchengine.utils.mapOnWorkers
+import com.riyadm.patchengine.utils.replaceContent
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -132,7 +133,7 @@ internal class ReplacePass(private val rules: List<PatchRuleMatchReplace>, priva
     private fun write(file: File, text: String) {
         // Encoded before the file is opened: running out of memory must not leave half a file.
         val bytes = text.toByteArray()
-        file.writeBytes(bytes)
+        file.replaceContent(bytes)
     }
 
     /**

@@ -13,7 +13,8 @@ internal class RuleBody(val startLine: Int) {
     /** The value of a keyword with one value. If it is given twice, the later one counts. */
     fun value(keyword: String): PatchLine? = values[keyword]?.lastOrNull()
 
-    fun text(keyword: String): String? = value(keyword)?.text
+    /** The text of [value]; an empty one counts as missing. */
+    fun text(keyword: String): String? = value(keyword)?.text?.ifEmpty { null }
 
     fun flag(keyword: String): Boolean = text(keyword).equals("true", ignoreCase = true)
 

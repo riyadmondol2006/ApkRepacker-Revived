@@ -32,9 +32,11 @@ import com.riyadm.patchengine.rules.PatchRuleMatchReplace
 import com.riyadm.patchengine.ProjectHelper
 import com.riyadm.patchengine.interfaces.IPatchContext
 import com.riyadm.patchengine.interfaces.IRulesInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.apache.commons.io.FileUtils
 import java.io.File
@@ -186,6 +188,7 @@ class PatchService : Service(), IPatchContext, IRulesInfo {
                 if (decodeSmali) decodeSmaliInto(projectDir)
                 val manifestBefore = runCatching { manifestFile().readText() }.getOrNull()
                 patchPaths.forEachIndexed { index, path ->
+                    ensureActive()
                     mRulesSize.postValue(0)
                     mCurrentRules.postValue(0)
                     val name = File(path).name
@@ -200,6 +203,7 @@ class PatchService : Service(), IPatchContext, IRulesInfo {
                     }
                     mPatchCount.postValue(index + 1)
                 }
+                ensureActive()
                 // Only a manifest the patches changed: components they added without
                 // android:exported would make an Android 12+ app impossible to install.
                 if (manifestBefore != null && runCatching { manifestFile().readText() }.getOrNull() != manifestBefore) {
@@ -212,6 +216,9 @@ class PatchService : Service(), IPatchContext, IRulesInfo {
                 } else {
                     finish(success = true, summary = resources.getQuantityString(R.plurals.patcher_done_summary, patchPaths.size, patchPaths.size))
                 }
+            } catch (e: CancellationException) {
+                // onTimeout or onDestroy has already ended the job for the user.
+                throw e
             } catch (e: Throwable) {
                 DLog.e("PatchService", e)
                 appendText(getString(R.string.general_error, e.message) + "\n")
@@ -442,6 +449,8 @@ class PatchService : Service(), IPatchContext, IRulesInfo {
     }
 
     override fun currentRules(count: Int) {
+        // The engine runs without suspending: this stops it before its next rule once the job is over.
+        job.ensureActive()
         mCurrentRules.postValue(count)
     }
 

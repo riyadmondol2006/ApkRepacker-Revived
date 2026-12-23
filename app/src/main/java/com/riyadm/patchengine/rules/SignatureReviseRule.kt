@@ -6,6 +6,7 @@ import com.riyadm.patchengine.RuleProblem
 import com.riyadm.patchengine.RuleRun
 import com.riyadm.patchengine.unsafeTargetText
 import com.riyadm.patchengine.utils.HexUtil
+import com.riyadm.patchengine.utils.replaceContent
 import java.io.File
 import java.io.IOException
 
@@ -31,7 +32,7 @@ internal class SignatureReviseRule(
             val filled = text.replace(PACKAGE, run.helper.mApkPackage.orEmpty()).replace(CERTIFICATE, certificate)
             if (filled == text) continue
             try {
-                file.writeBytes(filled.encodeToByteArray())
+                file.replaceContent(filled.encodeToByteArray())
             } catch (_: IOException) {
                 run.context.error(R.string.patch_error_write_to, path)
             }

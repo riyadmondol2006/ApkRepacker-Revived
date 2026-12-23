@@ -8,7 +8,10 @@ package com.riyadm.patchengine.resource
  */
 internal class ValuesXml(private val text: String) {
 
-    private val root: MatchResult = ROOT.findAll(text).firstOrNull { it.groups[ATTRIBUTES] != null }
+    /** A resource defined directly in the root: what aapt2 wants to see only once, and where it is. */
+    private class Entry(val key: String?, val start: Int, val end: Int)
+
+    private val root: MatchResult = MARKUP.findAll(text).firstOrNull { it.groupValues[NAME] == "resources" }
         ?: throw IllegalArgumentException("no <resources> element")
 
     /** `<resources/>` */
@@ -16,19 +19,69 @@ internal class ValuesXml(private val text: String) {
 
     private val contentStart = root.range.last + 1
 
-    private val contentEnd: Int = when {
-        isSelfClosing -> contentStart
-        else -> END.findAll(text, contentStart).lastOrNull()?.range?.first
-            ?: throw IllegalArgumentException("no </resources>")
-    }
+    private val contentEnd: Int
+
+    private val entries: List<Entry>
+
+    /** What the file defines, as `type/name`. */
+    val keys: Set<String> get() = entries.mapNotNullTo(HashSet()) { it.key }
 
     /** The namespace declarations of the root, e.g. ` xmlns:tools="…"`, by prefix. */
     private val namespaces: Map<String, String> =
         NAMESPACE.findAll(root.groupValues[ATTRIBUTES]).associate { it.groupValues[1] to it.value }
 
-    /** What is inside the root, as written but without blank lines around it. */
-    private fun content(): String {
-        val content = text.substring(contentStart, contentEnd)
+    init {
+        // Comments and CDATA are markup of their own here, so a tag inside them is passed over.
+        val markup = if (isSelfClosing) emptyList() else MARKUP.findAll(text, contentStart).filter { it.groupValues[NAME].isNotEmpty() }.toList()
+        val closing = markup.lastOrNull { it.isClosing && it.groupValues[NAME] == "resources" }
+        require(isSelfClosing || closing != null) { "no </resources>" }
+        contentEnd = closing?.range?.first ?: contentStart
+        entries = entriesOf(markup.takeWhile { it !== closing })
+    }
+
+    private val MatchResult.isClosing get() = groupValues[CLOSING].isNotEmpty()
+
+    private fun entriesOf(tags: List<MatchResult>): List<Entry> {
+        val found = ArrayList<Entry>()
+        var depth = 0
+        var opening: MatchResult? = null
+        for (tag in tags) {
+            if (tag.isClosing) depth-- else if (depth++ == 0) opening = tag
+            if (!tag.isClosing && tag.groupValues[SELF_CLOSING].isNotEmpty()) depth--
+            if (depth == 0) opening?.let { found += Entry(keyOf(it), it.range.first, tag.range.last + 1) }
+        }
+        return found
+    }
+
+    private fun keyOf(tag: MatchResult): String? {
+        val attributes = ATTRIBUTE.findAll(tag.groupValues[ATTRIBUTES]).associate { it.groupValues[1] to it.groupValues[2].drop(1).dropLast(1) }
+        val name = attributes["name"] ?: return null
+        val type = when (val element = tag.groupValues[NAME]) {
+            "item" -> attributes["type"] ?: return null
+            "string-array", "integer-array" -> "array"
+            // They may stand next to the resource itself.
+            "public", "java-symbol", "overlayable" -> return null
+            else -> element
+        }
+        // The same string for several products is not a double one.
+        return "$type/$name" + attributes["product"]?.let { "@$it" }.orEmpty()
+    }
+
+    /** What is inside the root apart from the resources in [without], as written but without blank lines around it. */
+    private fun content(without: Set<String>): String {
+        val kept = StringBuilder()
+        var from = contentStart
+        for (entry in entries) {
+            if (entry.key == null || entry.key !in without) continue
+            // With its indentation and line break, if it has the lines for itself.
+            val lineStart = text.lastIndexOf('\n', entry.start) + 1
+            val lineEnd = text.indexOf('\n', entry.end).let { if (it < 0) text.length else it + 1 }
+            val isAlone = lineStart >= from && lineEnd <= contentEnd &&
+                text.substring(lineStart, entry.start).isBlank() && text.substring(entry.end, lineEnd).isBlank()
+            kept.append(text, from, if (isAlone) lineStart else entry.start)
+            from = if (isAlone) lineEnd else entry.end
+        }
+        val content = kept.append(text, from, contentEnd).toString()
         val first = content.indexOfFirst { !it.isWhitespace() }
         if (first < 0) return ""
         val lastLineEnd = content.indexOf('\n', content.indexOfLast { !it.isWhitespace() })
@@ -37,12 +90,19 @@ internal class ValuesXml(private val text: String) {
             .removeSuffix("\r")
     }
 
-    /** This file with everything from [other] added at its end. */
-    fun plus(other: ValuesXml): String {
-        val added = other.content()
+    /** This file with everything from [other] added at its end, apart from the resources in [without]. */
+    fun plus(other: ValuesXml, without: Set<String>): String {
+        val added = other.content(without)
         if (added.isEmpty()) return text
         val declarations = (other.namespaces - namespaces.keys).values.joinToString("")
         return plusLines(added, declarations)
+    }
+
+    /** This file without the resources in [keys]. */
+    fun minus(keys: Set<String>): String {
+        val kept = content(keys)
+        val content = if (kept.isEmpty()) "\n" else "\n$kept\n"
+        return text.substring(0, contentStart) + content + text.substring(contentEnd)
     }
 
     /** This file with [lines] on lines of their own before `</resources>`. */
@@ -58,16 +118,18 @@ internal class ValuesXml(private val text: String) {
 
     private companion object {
 
-        const val ATTRIBUTES = 1
-        const val SELF_CLOSING = 2
+        const val CLOSING = 1
+        const val NAME = 2
+        const val ATTRIBUTES = 3
+        const val SELF_CLOSING = 4
 
-        /** The root's opening tag. Comments and the XML declaration match too, so that a tag in them is passed over. */
-        val ROOT = Regex(
-            "<!--.*?-->|<\\?.*?\\?>|" +
-                "<resources(?=[\\s/>])((?:[^>\"'/]++|\"[^\"]*+\"|'[^']*+'|/(?!>))*+)(/?)>",
+        /** A tag, or something that may contain what looks like one: a comment, CDATA or the XML declaration. */
+        val MARKUP = Regex(
+            "<!--.*?-->|<!\\[CDATA\\[.*?]]>|<\\?.*?\\?>|" +
+                "<(/?)([^\\s<>/!?\"'=]++)((?:[^>\"'/]++|\"[^\"]*+\"|'[^']*+'|/(?!>))*+)(/?)>",
             RegexOption.DOT_MATCHES_ALL,
         )
-        val END = Regex("</resources\\s*>")
+        val ATTRIBUTE = Regex("\\s([\\w.:-]+)\\s*=\\s*(\"[^\"]*\"|'[^']*')")
         val NAMESPACE = Regex("\\sxmlns:([\\w.-]+)\\s*=\\s*(?:\"[^\"]*\"|'[^']*')")
     }
 }

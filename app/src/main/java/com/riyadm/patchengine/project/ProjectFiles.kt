@@ -22,6 +22,15 @@ internal class ProjectFiles(folder: File) {
     /** The file a path from a patch means, or null when it is outside the project or the project itself. */
     fun resolve(path: String): File? = SafeZip.resolve(root, path)
 
+    /** Like [resolve], but for a path that names a link, the link itself instead of the file it leads to. */
+    fun resolveEntry(path: String): File? {
+        val file = resolve(path) ?: return null
+        val named = File(root, path.replace('\\', '/'))
+        if (named.name == "." || named.name == "..") return file
+        val entry = File(named.parentFile!!.canonicalFile, named.name)
+        return if (isLink(entry)) entry else file
+    }
+
     /** The path of a [resolve]d file. */
     fun pathOf(file: File): String = file.path.removePrefix(root.path + File.separator)
 

@@ -18,7 +18,7 @@ import com.riyadm.patchengine.search.Search
 
 /** What follows a keyword. */
 internal enum class ValueKind {
-    /** One value on the next non-blank line. */
+    /** One value on the next non-blank line, or a blank line for an empty value. */
     LINE,
 
     /** Like [LINE], but an integer. */
@@ -67,7 +67,7 @@ internal class RuleSyntax(
         )
 
         private fun search(body: RuleBody, surroundings: RuleSurroundings) = Search(
-            target = body.value("TARGET")?.let {
+            target = body.value("TARGET")?.takeUnless { it.isBlank }?.let {
                 RuleTarget(it.text, it.number, surroundings.context, surroundings.components)
             },
             lines = body.texts("MATCH").orEmpty(),
@@ -92,7 +92,7 @@ internal class RuleSyntax(
                 "ADD_FILES",
                 mapOf("SOURCE" to ValueKind.LINE, "TARGET" to ValueKind.LINE, "EXTRACT" to ValueKind.LINE),
             ) { body, _ ->
-                AddFilesRule(body.startLine, body.name, body.text("SOURCE"), body.text("TARGET"), body.flag("EXTRACT"))
+                AddFilesRule(body.startLine, body.name, body.text("SOURCE"), body.value("TARGET")?.text, body.flag("EXTRACT"))
             },
             RuleSyntax("REMOVE_FILES", mapOf("TARGET" to ValueKind.PATHS)) { body, _ ->
                 RemoveFilesRule(body.startLine, body.name, body.texts("TARGET").orEmpty())

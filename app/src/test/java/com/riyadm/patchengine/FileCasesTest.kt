@@ -3,6 +3,8 @@ package com.riyadm.patchengine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 /** ADD_FILES and REMOVE_FILES: cases F1 to F8 of the engine's specification. */
 class FileCasesTest {
@@ -88,5 +90,16 @@ class FileCasesTest {
         assertEquals(listOf("H 1", start, copying("")), result.log.take(3))
         assertTrue(result.log[3], result.log[3].startsWith("E general_error("))
         assertEquals(finish, result.log.last())
+    }
+
+    @Test
+    fun removeALinkAndNotWhatItLeadsTo() {
+        val case = EngineCase("d/x" to "1").apply {
+            prepare = { root -> Files.createSymbolicLink(File(root, "l").toPath(), File("d").toPath()) }
+        }
+        val result = case.apply(patch(lines("[REMOVE_FILES] | TARGET: | l | [/REMOVE_FILES]"), mr("l/x", "1", true, "2")))
+        result.assertFiles("d/x" to "1")
+        // The path through the link is gone with it.
+        result.assertLog("H 1", "H 5", "E read_from(\"l/x\")")
     }
 }

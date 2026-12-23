@@ -201,4 +201,49 @@ class ParsingCasesTest {
         result.assertLog("H 1", replaced("a"))
         result.assertFiles("a" to "y")
     }
+
+    // A keyword with a blank line instead of a value: existing patches leave out what they don't need that way.
+
+    @Test
+    fun blankValueOfASwitchMeansNo() {
+        val result = EngineCase("a" to "x.y xzy").apply(
+            lines("[MATCH_REPLACE] | TARGET: | a | MATCH: | x.y xzy | REGEX: || DOTALL: || REPLACE: | y | [/MATCH_REPLACE]"),
+        )
+        result.assertLog("H 1", replaced("a"))
+        result.assertFiles("a" to "y")
+    }
+
+    @Test
+    fun blankRegexKeepsAJump() {
+        val result = EngineCase("a" to "done x").apply(
+            patch(
+                lines("[MATCH_GOTO] | TARGET: | a | MATCH: | done x | REGEX: || GOTO: | end | [/MATCH_GOTO]"),
+                mr("a", "x", true, "xx"),
+                lines("[DUMMY] | NAME: | end | [/DUMMY]"),
+            ),
+        )
+        result.assertFiles("a" to "done x")
+        result.assertLog("H 1", "H 21")
+    }
+
+    @Test
+    fun blankTargetOfAnUnpackedZip() {
+        fun add(extract: String) = EngineCase().apply { inPatch["n.zip"] = zipOf("b" to "1") }
+            .apply(lines("[ADD_FILES] | SOURCE: | n.zip | TARGET: || EXTRACT: | $extract | [/ADD_FILES]"))
+        add("true").assertFiles("b" to "1")
+        add("false").also { it.assertFiles() }.assertLog("H 1", "E no_target_file()")
+    }
+
+    @Test
+    fun blankValuesThatAreNeeded() {
+        val result = EngineCase("a" to "x").apply(
+            patch(
+                lines("[MATCH_REPLACE] | TARGET: || MATCH: | x | [/MATCH_REPLACE]"),
+                lines("[GOTO] | GOTO: || [/GOTO]"),
+                lines("[DUMMY] | NAME: || [/DUMMY]"),
+            ),
+        )
+        result.assertLog("H 1", "E no_target_file()", "H 7", "E no_goto_target()", "H 11")
+        assertEquals(listOf(null, null, null), result.names)
+    }
 }
