@@ -1,11 +1,3 @@
-/*
- * Apk Repacker Revived third-party notice:
- * Based on Apktool on Android (4455jkjh/Apktool-android), https://github.com/4455jkjh/Apktool-android
- * Licensed under the GNU General Public License, version 2. The complete license texts are in
- * third_party/licenses/ and in the app under About > Licenses & legal notices.
- * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
- * The changes are recorded in the git history of this repository.
- */
 package com.riyadm.apkrepacker.utils
 
 import android.content.ContentProvider
@@ -14,113 +6,99 @@ import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.util.Base64
+import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import com.riyadm.apkrepacker.ui.preferences.PreferenceHelper
 import java.io.File
 import java.io.FileNotFoundException
-import java.util.Arrays
 
+/**
+ * Lets another app read a file the user chose to open, share or install. Read-only.
+ *
+ * The provider isn't exported: an app can only use a Uri that this one granted to it. Which files
+ * a Uri may lead to is checked all the same, see [SharedFilePolicy].
+ */
 class FileProvider : ContentProvider() {
 
-    override fun onCreate(): Boolean {
-        return true
+    /** The file behind a Uri: its [name] as the user knows it, and where it really is. */
+    private class SharedFile(val name: String, val location: File)
+
+    private val policy by lazy { createPolicy(checkNotNull(context)) }
+
+    override fun onCreate(): Boolean = true
+
+    override fun query(
+        uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?,
+    ): Cursor {
+        val columns = (projection ?: COLUMNS).filter { it in COLUMNS }
+        val cursor = MatrixCursor(columns.toTypedArray(), 1)
+        val file = find(uri) ?: return cursor
+        cursor.addRow(columns.map { if (it == OpenableColumns.SIZE) file.location.length() else file.name })
+        return cursor
     }
 
-    override fun query(p1: Uri, strArr: Array<String>?, p3: String?, p4: Array<String>?, p5: String?): Cursor {
-        val file = decodeToFile(p1)
-        val columns = strArr ?: COLUMNS
-        val strArr3 = arrayOfNulls<String>(columns.size)
-        val objArr = arrayOfNulls<Any>(columns.size)
-        var idx = 0
-        for (str in columns) {
-            if ("_display_name" == str) {
-                strArr3[idx] = "_display_name"
-                objArr[idx++] = file.name
-            } else if ("_size" == str) {
-                strArr3[idx] = "_size"
-                objArr[idx++] = file.length()
-            }
+    override fun getType(uri: Uri): String {
+        val name = find(uri)?.name ?: return UNKNOWN_TYPE
+        val extension = name.substringAfterLast('.', "").lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: UNKNOWN_TYPE
+    }
+
+    /** Android 14+ asks this on behalf of apps without a grant: don't tell them which files exist. */
+    override fun getTypeAnonymous(uri: Uri): String = UNKNOWN_TYPE
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (mode != "r") throw FileNotFoundException("Shared files are read-only")
+        val file = find(uri) ?: throw FileNotFoundException("There is no such shared file")
+        return try {
+            ParcelFileDescriptor.open(file.location, ParcelFileDescriptor.MODE_READ_ONLY)
+        } catch (_: FileNotFoundException) {
+            // The original message has the path in it, which is not the other app's business.
+            throw FileNotFoundException("The shared file can't be read")
         }
-        val copyOf = Arrays.copyOf(strArr3, idx)
-        val copyOf2 = Arrays.copyOf(objArr, idx)
-        val matrixCursor = MatrixCursor(copyOf, 1)
-        matrixCursor.addRow(copyOf2)
-        return matrixCursor
     }
 
-    override fun getType(p1: Uri): String? {
-        val name = decodeToFile(p1).name
-        val p = name.lastIndexOf('.')
-        if (p == -1)
-            return "application/octet-stream"
-        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(p + 1))
+    override fun insert(uri: Uri, values: ContentValues?): Uri = readOnly()
+
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = readOnly()
+
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = readOnly()
+
+    private fun readOnly(): Nothing = throw UnsupportedOperationException("Shared files are read-only")
+
+    /** The file [uri] leads to, or null if there is none or it must not be served. */
+    private fun find(uri: Uri): SharedFile? {
+        val requested = uri.pathSegments.firstOrNull()?.let(SharedFilePath::decode) ?: return null
+        return policy.resolve(requested)?.let { SharedFile(requested.name, it) }
     }
 
-    override fun insert(p1: Uri, p2: ContentValues?): Uri? {
-        throw UnsupportedOperationException("No external inserts")
-    }
-
-    override fun delete(p1: Uri, p2: String?, p3: Array<String>?): Int {
-        decodeToFile(p1).delete()
-        return 0
-    }
-
-    @Throws(FileNotFoundException::class)
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
-        return ParcelFileDescriptor.open(decodeToFile(uri), modeToMode(mode))
-    }
-
-
-    override fun update(uri: Uri, contentValues: ContentValues?, str: String?, strArr: Array<String>?): Int {
-        throw UnsupportedOperationException("No external updates")
+    private fun createPolicy(context: Context): SharedFilePolicy {
+        val app = context.applicationInfo
+        val protectedDir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) app.deviceProtectedDataDir else null
+        return SharedFilePolicy(
+            packageName = context.packageName,
+            dataDirs = listOfNotNull(app.dataDir, protectedDir).map(::File),
+            cacheDir = context.cacheDir,
+            workDir = { File(PreferenceHelper.getInstance(context).decodingPath) },
+        )
     }
 
     companion object {
-        const val FILE_PROVIDER_PREFIX = "content://com.riyadm.apkrepacker.fileprovider"
+        private const val AUTHORITY_SUFFIX = ".fileprovider"
+        private const val UNKNOWN_TYPE = "application/octet-stream"
+        private val COLUMNS = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
 
         /**
-         * content:// Uri for [file] served by this provider (file:// Uris can't be shared since
-         * API 24, and other apps can't read shared storage directly under scoped storage).
-         * Grant access with Intent.FLAG_GRANT_READ_URI_PERMISSION.
+         * A Uri for [file] to put into an intent, together with `FLAG_GRANT_READ_URI_PERMISSION`.
+         * Doesn't touch the file. The plain file name at the end is for receivers that take name
+         * and extension from there.
          */
-        @JvmStatic
-        fun getUriForFile(context: Context, file: File): Uri {
-            return Uri.Builder()
-                .scheme("content")
-                .authority(context.packageName + ".fileprovider")
-                .path(Base64.encodeToString(file.absolutePath.toByteArray(), Base64.NO_WRAP))
-                .build()
-        }
-        private val COLUMNS = arrayOf("_display_name", "_size")
-
-        private fun modeToMode(str: String?): Int {
-            if ("r" == str) {
-                return 268435456
-            }
-            if ("w" == str || "wt" == str) {
-                return 738197504
-            }
-            if ("wa" == str) {
-                return 704643072
-            }
-            if ("rw" == str) {
-                return 939524096
-            }
-            if ("rwt" == str) {
-                return 1006632960
-            }
-            throw IllegalArgumentException("Invalid mode: $str")
-        }
-
-        private fun decode(uri: Uri): String {
-            val buf = Base64.decode(uri.path!!.substring(1), Base64.DEFAULT)
-            return String(buf)
-        }
-
-        private fun decodeToFile(uri: Uri): File {
-            val decode = decode(uri)
-            return File(decode)
-        }
+        fun getUriForFile(context: Context, file: File): Uri = Uri.Builder()
+            .scheme("content")
+            .authority(context.packageName + AUTHORITY_SUFFIX)
+            .appendPath(SharedFilePath.encode(file))
+            .appendPath(file.name)
+            .build()
     }
 }

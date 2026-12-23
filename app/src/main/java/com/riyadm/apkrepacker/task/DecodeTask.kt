@@ -1,14 +1,7 @@
-/*
- * Apk Repacker Revived third-party notice:
- * Based on Apktool on Android (4455jkjh/Apktool-android), https://github.com/4455jkjh/Apktool-android
- * Licensed under the GNU General Public License, version 2. The complete license texts are in
- * third_party/licenses/ and in the app under About > Licenses & legal notices.
- * Changed for ApkRepacker and Apk Repacker Revived: converted to Kotlin and changed.
- * The changes are recorded in the git history of this repository.
- */
 package com.riyadm.apkrepacker.task
 
 import android.content.Context
+import android.os.SystemClock
 import com.riyadm.apkrepacker.R
 import com.riyadm.apkrepacker.apktool.ApktoolEngine
 import com.riyadm.apkrepacker.apktool.ApktoolException
@@ -19,22 +12,22 @@ import com.riyadm.apkrepacker.task.base.CoroutinesAsyncTask
 import com.riyadm.apkrepacker.ui.preferences.PreferenceHelper
 import com.riyadm.apkrepacker.utils.common.DLog
 import java.io.File
+import java.util.Locale
 import java.util.logging.Level
 
-/** Receives the progress of a [DecodeTask] on the main thread (implemented by the decompile screen's ViewModel). */
+/** Follows a [DecodeTask]. Everything is called on the main thread. */
 interface DecodeSink {
-    /** One log line ("I: ...", "W: ...", "E: ..."). */
+    /** The next line of the log, such as `I: Decoding...`. */
     fun onDecodeLog(line: CharSequence)
 
-    /** The run ended: the project folder, or null if decompiling failed. */
+    /** The end, after the last line: the project folder, or null if there is none. Called once. */
     fun onDecodeFinished(result: File?)
 }
 
 /**
- * Decompiles an apk with apktool 3 into `<projects root>/<app name>` and reports the log lines
- * ("I: ...", "W: ...", "E: ...") and the result to [sink].
+ * Decompiles one APK into a new project folder in the background. Start it with `execute(apk)`.
  *
- * @param name project folder name (the app label); defaults to the apk file name without extension.
+ * @param name the label of the app, for the folder and the project list; null if it isn't known.
  */
 class DecodeTask(
     context: Context,
@@ -43,89 +36,62 @@ class DecodeTask(
     private val sink: DecodeSink,
 ) : CoroutinesAsyncTask<File, CharSequence, Boolean>() {
 
-    private val mContext: Context = context.applicationContext
+    private val context: Context = context.applicationContext
+    private var project: File? = null
 
-    /** The decoded project folder, or null if decompiling failed. */
-    @JvmField
-    var resultFile: File? = null
-
-    override fun doInBackground(vararg params: File?): Boolean {
-        var success = true
-        for (file in params) {
-            if (file == null || !process(file)) success = false
-        }
-        return success
+    override fun doInBackground(vararg params: File?): Boolean = try {
+        project = decode(requireNotNull(params.single()))
+        true
+    } catch (e: ApktoolException) {
+        // Made for the user, with a hint on a line of its own at times.
+        fail(e, e.message.orEmpty())
+        false
+    } catch (t: Throwable) {
+        fail(t, ApktoolEngine.describe(t))
+        false
     }
 
-    override fun onPostExecute(result: Boolean?) {
-        sink.onDecodeFinished(resultFile)
+    private fun decode(apk: File): File {
+        val start = SystemClock.elapsedRealtime()
+        val folder = ProjectFolders.choose(projectsFolder(), ProjectFolders.baseName(name, apk), options.force)
+        val info = ApktoolEngine.decode(context, apk, folder, options, ::log)
+        ProjectMeta.write(context, apk, folder, name, info)
+        val seconds = (SystemClock.elapsedRealtime() - start) / 1000.0
+        log(Level.INFO, String.format(Locale.US, "Decompiled in %.1f s: %s", seconds, folder.path))
+        return folder
+    }
+
+    private fun projectsFolder(): File {
+        val folder = PreferenceHelper.getInstance(context).projectsDir // creates it
+        val problem = when {
+            !folder.exists() -> R.string.output_directory_not_extsts
+            !folder.isDirectory -> R.string.not_directory
+            else -> return folder
+        }
+        throw ApktoolException(context.getString(problem, folder.path))
+    }
+
+    private fun fail(cause: Throwable, reason: String) {
+        DLog.e(LOG_TAG, reason, cause)
+        reason.lines().filter { it.isNotBlank() }.forEach { log(Level.SEVERE, it) }
+    }
+
+    /** Called by apktool's worker threads too. */
+    private fun log(level: Level, message: String) {
+        val line = ApktoolLogListener.format(level, message)
+        DLog.d(LOG_TAG, line)
+        publishProgress(line)
     }
 
     override fun onProgressUpdate(vararg values: CharSequence?) {
-        values.firstOrNull()?.let(sink::onDecodeLog)
+        values.forEach { if (it != null) sink.onDecodeLog(it) }
     }
 
-    private fun log(level: Level, message: String) {
-        val line = ApktoolLogListener.format(level, message)
-        publishProgress(line)
-        DLog.d(line)
+    override fun onPostExecute(result: Boolean?) {
+        sink.onDecodeFinished(project.takeIf { result == true })
     }
 
-    private fun process(apk: File): Boolean {
-        val dir = try {
-            getOutDir(apk, name)
-        } catch (e: Exception) {
-            log(Level.SEVERE, "Can't create the project folder: ${ApktoolEngine.describe(e)}")
-            null
-        } ?: return false
-        val start = System.currentTimeMillis()
-        return try {
-            val apkInfo = ApktoolEngine.decode(mContext, apk, dir, options, ApktoolLogListener(::log))
-            ProjectMeta.write(mContext, apk, dir, name, apkInfo)
-            log(Level.INFO, String.format("Done in %.1f s: %s", (System.currentTimeMillis() - start) / 1000.0, dir.path))
-            resultFile = dir
-            true
-        } catch (e: ApktoolException) {
-            for (line in (e.message ?: e.toString()).lines()) {
-                if (line.isNotBlank()) log(Level.SEVERE, line)
-            }
-            DLog.e("DecodeTask", e.message, e)
-            resultFile = null
-            false
-        } catch (t: Throwable) {
-            // ApktoolEngine wraps everything in ApktoolException; this is a last resort so the
-            // screen shows the failure instead of the app crashing.
-            log(Level.SEVERE, "Decompiling failed: ${ApktoolEngine.describe(t)}")
-            DLog.e("DecodeTask", t.message, t)
-            resultFile = null
-            false
-        }
-    }
-
-    /** `<projects root>/<name>`; with options.force off, an existing folder gets a "(n)" suffix. */
-    private fun getOutDir(apk: File, projectName: String?): File? {
-        var baseName = projectName ?: apk.name
-        val e = baseName.lastIndexOf('.')
-        if (projectName == null && e >= 0) baseName = baseName.substring(0, e)
-        baseName = baseName.replace('/', '_').replace('\\', '_').trim().ifEmpty { "project" }
-
-        val root = PreferenceHelper.getInstance(mContext).projectsDir
-        if (!root.exists() && !root.mkdirs()) {
-            log(Level.WARNING, mContext.getString(R.string.output_directory_not_extsts, root.path))
-            return null
-        }
-        if (!root.isDirectory) {
-            log(Level.WARNING, mContext.getString(R.string.not_directory, root.path))
-            return null
-        }
-        var dir = File(root, baseName)
-        if (!options.force) {
-            var n = 1
-            while (dir.exists()) {
-                dir = File(root, "$baseName($n)")
-                n++
-            }
-        }
-        return dir
+    private companion object {
+        const val LOG_TAG = "DecodeTask"
     }
 }
