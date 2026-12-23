@@ -129,9 +129,12 @@ class EditorDelegate : IEditorDelegate, HighlightEditorView.OnEditStateChangedLi
     internal fun onLoadFinish() {
         assert(mEditText != null)
         editText.setEnabled(true)
+        editText.editorView?.setEdited(false)
         editText.setOnEditStateChangedListener(this)
         editText.post {
             editText.setLexTask(LexerUtil.createLexer(mDocument!!.file.name, mDocument!!.file))
+            // The title shows the language, which is only known now.
+            onDocumentChanged()
             if (savedState.cursorOffset < editText.text.length && savedState.cursorOffset != -1) {
                 editText.gotoLine(savedState.cursorOffset)
             }
@@ -270,6 +273,7 @@ class EditorDelegate : IEditorDelegate, HighlightEditorView.OnEditStateChangedLi
         mDocument?.saveInBackground(file, encoding ?: mDocument!!.encoding,
             object : SaveListener {
                 override fun onSavedSuccess() {
+                    updateEdited()
                     onDocumentChanged()
                     if (notify && context != null) EditorMessages.show(context, R.string.m3f_saved)
                 }
@@ -280,6 +284,11 @@ class EditorDelegate : IEditorDelegate, HighlightEditorView.OnEditStateChangedLi
                     }
                 }
             })
+    }
+
+    /** The text decides whether there is something to save: typing goes on during a save, and an undo can lead back to the saved text. */
+    private fun updateEdited() {
+        if (mEditText != null) editText.editorView?.setEdited(mDocument?.isChanged == true)
     }
 
     /**
@@ -299,6 +308,7 @@ class EditorDelegate : IEditorDelegate, HighlightEditorView.OnEditStateChangedLi
         if (mDocument!!.isChanged) {
             saveInBackground(mDocument!!.fileOrNull, mDocument!!.encoding)
         } else {
+            updateEdited()
             if (DLog.DEBUG) DLog.d(TAG, "saveInBackground: document not changed, no need to save")
         }
     }
@@ -378,8 +388,9 @@ class EditorDelegate : IEditorDelegate, HighlightEditorView.OnEditStateChangedLi
                 val readOnly = editorPreferences.isReadOnly
                 editText.setReadOnly(readOnly)
             }
-            Command.CommandEnum.SAVE -> if (!readonly && mDocument?.isChanged == true) {
-                saveInBackground(mDocument!!.fileOrNull, mDocument!!.encoding, notify = true)
+            Command.CommandEnum.SAVE -> if (!readonly) {
+                if (mDocument?.isChanged == true) saveInBackground(mDocument!!.fileOrNull, mDocument!!.encoding, notify = true)
+                else updateEdited()
             }
             Command.CommandEnum.SAVE_AS -> {
                 //startSaveFileSelectorActivity();

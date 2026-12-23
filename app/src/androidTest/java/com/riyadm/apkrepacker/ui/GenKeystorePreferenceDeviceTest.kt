@@ -40,6 +40,12 @@ class GenKeystorePreferenceDeviceTest {
             settings.scrollToPreference("gen_key")
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        // On a small screen only a part of the entry may show at the edge by now.
+        scenario.onActivity { activity ->
+            val list = activity.supportFragmentManager.fragments.filterIsInstance<SettingsFragment>().single().listView
+            list.scrollBy(0, list.height / 3)
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         onView(withText(R.string.gen_key_title)).perform(click())
         onView(withText(R.string.create_and_use)).inRoot(isDialog()).check(matches(isDisplayed()))
         pressBack()

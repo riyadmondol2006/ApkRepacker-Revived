@@ -167,9 +167,10 @@ class Document internal constructor(
     @Throws(Exception::class)
     fun writeToFile(file: File?, encoding: String?) {
         val writer = LocalFileWriter(file!!, encoding)
-        writer.writeToFile(mEditorDelegate.text)
+        val text = mEditorDelegate.text
+        writer.writeToFile(text)
 
-        onSaveSuccess(file, encoding)
+        onSaveSuccess(file, encoding, text)
     }
 
     /**
@@ -182,11 +183,12 @@ class Document internal constructor(
         saveTask.execute()
     }
 
-    private fun onSaveSuccess(newFile: File, encoding: String?) {
+    /** [text] is what was written; the editor may hold a newer one by now. */
+    private fun onSaveSuccess(newFile: File, encoding: String?, text: String) {
         mFile = newFile
         mEncoding = encoding
-        mSourceMD5 = md5(mEditorDelegate.text)
-        mSourceLength = mEditorDelegate.text.length
+        mSourceMD5 = md5(text)
+        mSourceLength = text.length
     }
 
     val isChanged: Boolean
