@@ -772,8 +772,10 @@ dependencies {
     // The ClassFileNameHandler copy uses smali-util's PathUtil; smali only exposes it at runtime.
     compileOnly libs.smali.util
 }
+// Not for the JVM unit tests: there the attribute would filter out the app's own classes, which are
+// not a jar the transform handles, and the tests could not load them.
 configurations.configureEach {
-    if (name.endsWith('CompileClasspath') || name.endsWith('RuntimeClasspath')) {
+    if (!name.contains('UnitTest') && (name.endsWith('CompileClasspath') || name.endsWith('RuntimeClasspath'))) {
         attributes.attribute(apktoolStripped, true)
     }
 }

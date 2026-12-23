@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Checkerboard behind images with transparent parts (image viewer). -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/checkerboard_tile"
+    android:tileMode="repeat" />

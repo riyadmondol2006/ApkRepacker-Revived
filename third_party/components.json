@@ -5961,6 +5961,37 @@
       "modified": null,
       "obligations": null,
       "evidence": "An empty jar Guava publishes so that a dependency on listenablefuture resolves to nothing when full Guava (which contains ListenableFuture) is present. It contains no classes, so nothing of it ships."
+    },
+    {
+      "id": "gradle-wrapper",
+      "name": "Gradle Wrapper",
+      "version": "9.8.1",
+      "kind": "library",
+      "inApp": false,
+      "modules": [],
+      "files": [
+        "gradlew",
+        "gradlew.bat",
+        "gradle/wrapper/**"
+      ],
+      "url": "https://gradle.org/",
+      "sourceUrl": "https://github.com/gradle/gradle/tree/v9.8.1",
+      "copyright": [
+        "Copyright © 2015 the original authors."
+      ],
+      "licenses": [
+        {
+          "spdx": "Apache-2.0",
+          "name": "Apache License 2.0",
+          "file": "licenses/Apache-2.0.txt",
+          "textSource": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "licenseNote": "Build tool in the source repository only; nothing of it is packaged in the app.",
+      "notices": [],
+      "modified": null,
+      "obligations": null,
+      "evidence": "SPDX header in gradlew and gradlew.bat; META-INF/LICENSE in gradle-wrapper.jar."
     }
   ]
 }

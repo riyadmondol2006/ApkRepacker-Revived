@@ -112,7 +112,7 @@ class ImageViewerFragment : Fragment(R.layout.fragment_image_viewer) {
     private fun applyBackground(b: FragmentImageViewerBinding) {
         // Content colors behind the image (not UI chrome): checkerboard shows transparency.
         when (backgroundState) {
-            BACKGROUND_CHECKER -> b.viewPager.setBackgroundResource(R.drawable.alpha)
+            BACKGROUND_CHECKER -> b.viewPager.setBackgroundResource(R.drawable.checkerboard)
             BACKGROUND_WHITE -> b.viewPager.setBackgroundColor(Color.WHITE)
             BACKGROUND_GRAY -> b.viewPager.setBackgroundColor(Color.GRAY)
             else -> b.viewPager.setBackgroundColor(Color.BLACK)
