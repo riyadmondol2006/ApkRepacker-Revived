@@ -92,3 +92,7 @@ in `native/patchscan/rust-toolchain.toml`; update the `rust-std*` entries when y
 3. If the license is copyleft (GPL, LGPL, MPL, EPL…), make sure its source code is in the release's
    third-party sources archive: a Maven sources jar is collected automatically; otherwise add a
    pinned `sourceArchives` download, or put the source into `sources/`.
+
+When you update Guava, also update `guava-public-suffix-list`: Guava contains a snapshot of the Public
+Suffix List (MPL-2.0), and the release has to offer exactly that snapshot. Its `evidence` says how the
+matching commit was found.

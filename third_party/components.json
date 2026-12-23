@@ -312,7 +312,14 @@
       "notices": [],
       "modified": null,
       "obligations": null,
-      "evidence": "Google Maven POMs (core-1.19.1.pom, core-ktx-1.19.1.pom, core-viewtree-1.0.0.pom) declare 'The Apache Software License, Version 2.0'; scm = https://cs.android.com/androidx/platform/frameworks/support (AOSP platform/frameworks/support, which has no NOTICE file). Source headers in the matching -sources.jar files: 'Copyright (C) <year> The Android Open Source Project' / 'Copyright <year> The Android Open Source Project'. sourceUrl is the -sources.jar of the module that carries the Android code; every module of the family has its own <artifact>-<version>-sources.jar next to it on Google Maven (verified HTTP 200).\nlicenseNote: Mixed versions: core and core-ktx 1.19.1, core-viewtree 1.0.0."
+      "evidence": "Google Maven POMs (core-1.19.1.pom, core-ktx-1.19.1.pom, core-viewtree-1.0.0.pom) declare 'The Apache Software License, Version 2.0'; scm = https://cs.android.com/androidx/platform/frameworks/support (AOSP platform/frameworks/support, which has no NOTICE file). Source headers in the matching -sources.jar files: 'Copyright (C) <year> The Android Open Source Project' / 'Copyright <year> The Android Open Source Project'. sourceUrl is the -sources.jar of the module that carries the Android code; every module of the family has its own <artifact>-<version>-sources.jar next to it on Google Maven (verified HTTP 200).\nlicenseNote: Mixed versions: core and core-ktx 1.19.1, core-viewtree 1.0.0.",
+      "sourceArchives": [
+        {
+          "url": "https://android.googlesource.com/platform/frameworks/support/+archive/789529501d7ead1d34316fbeed979ef15ae509da/core/core/src/main/stableAidl.tar.gz",
+          "file": "androidx-core/core-stableAidl-7895295.tar.gz",
+          "what": "The AIDL files of AndroidX Core (Apache-2.0) from which INotificationSideChannel, IResultReceiver, IResultReceiver2 and the two IUnusedAppRestrictionsBackport interfaces are generated; the sources jar leaves them out."
+        }
+      ]
     },
     {
       "id": "androidx-cursoradapter",
@@ -474,8 +481,7 @@
       "url": "https://developer.android.com/jetpack/androidx/releases/emoji2",
       "sourceUrl": "https://dl.google.com/android/maven2/androidx/emoji2/emoji2/1.3.0/emoji2-1.3.0-sources.jar",
       "copyright": [
-        "Copyright (C) The Android Open Source Project",
-        "Copyright 2014 Google Inc. All rights reserved."
+        "Copyright (C) The Android Open Source Project"
       ],
       "licenses": [
         {
@@ -485,11 +491,56 @@
           "textSource": "https://www.apache.org/licenses/LICENSE-2.0.txt"
         }
       ],
-      "licenseNote": "Contains a repackaged copy of the FlatBuffers Java runtime (Copyright 2014 Google Inc., Apache License 2.0).",
+      "licenseNote": "Contains a repackaged copy of the FlatBuffers Java runtime, which is listed separately.",
       "notices": [],
       "modified": null,
       "obligations": null,
-      "evidence": "Google Maven POMs (emoji2-1.3.0.pom, emoji2-views-helper-1.3.0.pom) declare 'The Apache Software License, Version 2.0'; scm = https://cs.android.com/androidx/platform/frameworks/support (AOSP platform/frameworks/support, which has no NOTICE file). Source headers in the matching -sources.jar files: 'Copyright (C) <year> The Android Open Source Project' / 'Copyright <year> The Android Open Source Project'. sourceUrl is the -sources.jar of the module that carries the Android code; every module of the family has its own <artifact>-<version>-sources.jar next to it on Google Maven (verified HTTP 200).\nlicenseNote: emoji2-1.3.0.aar contains libs/repackaged.jar with the FlatBuffers Java runtime (com.google.flatbuffers, relocated to androidx.emoji2.text.flatbuffer) plus generated MetadataItem/MetadataList classes, bundled from AOSP project ':noto-emoji-compat-flatbuffers' (external/noto-fonts/emoji-compat). FlatBuffers is Apache-2.0, upstream header 'Copyright 2014 Google Inc. All rights reserved.' (google/flatbuffers java/com/google/flatbuffers/*.java). The exact FlatBuffers version is not recorded in the artifact and these classes are not in the -sources.jar."
+      "evidence": "Google Maven POMs (emoji2-1.3.0.pom, emoji2-views-helper-1.3.0.pom) declare 'The Apache Software License, Version 2.0'; scm = https://cs.android.com/androidx/platform/frameworks/support (AOSP platform/frameworks/support, which has no NOTICE file). Source headers in the matching -sources.jar files: 'Copyright (C) <year> The Android Open Source Project' / 'Copyright <year> The Android Open Source Project'. sourceUrl is the -sources.jar of the module that carries the Android code; every module of the family has its own <artifact>-<version>-sources.jar next to it on Google Maven (verified HTTP 200).\nlicenseNote: emoji2-1.3.0.aar contains libs/repackaged.jar with the FlatBuffers Java runtime (com.google.flatbuffers, relocated to androidx.emoji2.text.flatbuffer) plus generated MetadataItem/MetadataList classes, bundled from AOSP project ':noto-emoji-compat-flatbuffers' (external/noto-fonts/emoji-compat). FlatBuffers is Apache-2.0, upstream header 'Copyright 2014 Google Inc. All rights reserved.' (google/flatbuffers java/com/google/flatbuffers/*.java). The version is 1.12.0; see flatbuffers-java."
+    },
+    {
+      "id": "flatbuffers-java",
+      "name": "FlatBuffers Java runtime (in AndroidX Emoji2)",
+      "version": "1.12.0",
+      "kind": "library",
+      "inApp": true,
+      "modules": [],
+      "files": [],
+      "url": "https://flatbuffers.dev/",
+      "sourceUrl": "https://github.com/google/flatbuffers/tree/v1.12.0/java/com/google/flatbuffers",
+      "copyright": [
+        "Copyright 2014 Google Inc. All rights reserved.",
+        "Copyright (C) 2017 The Android Open Source Project"
+      ],
+      "licenses": [
+        {
+          "spdx": "Apache-2.0",
+          "name": "Apache License 2.0",
+          "file": "licenses/Apache-2.0.txt",
+          "textSource": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "licenseNote": "AndroidX Emoji2 contains this library and two classes generated from its emoji metadata schema (MetadataItem, MetadataList; The Android Open Source Project, Apache License 2.0).",
+      "notices": [],
+      "modified": "Moved by AndroidX to the package androidx.emoji2.text.flatbuffer.",
+      "obligations": "Source code: the library, the schema with its generated classes and the build file that renames the package are in every release's third-party source archive, because the sources jar of Emoji2 leaves them out.",
+      "sourceArchives": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/flatbuffers/flatbuffers-java/1.12.0/flatbuffers-java-1.12.0-sources.jar",
+          "file": "androidx-emoji2-flatbuffer/flatbuffers-java-1.12.0-sources.jar",
+          "what": "FlatBuffers Java runtime 1.12.0 (Apache-2.0), in emoji2-1.3.0.aar (libs/repackaged.jar) as androidx.emoji2.text.flatbuffer."
+        },
+        {
+          "url": "https://android.googlesource.com/platform/external/noto-fonts/+archive/ef66b33fb8225d651bfd26d9bce2937ef3c3117e/emoji-compat-flatbuffers.tar.gz",
+          "file": "androidx-emoji2-flatbuffer/emoji-compat-flatbuffers-ef66b33.tar.gz",
+          "what": "The AndroidX project :noto-emoji-compat-flatbuffers (Apache-2.0): data/emoji_metadata.fbs, the FlatBuffers schema; MetadataItem.java and MetadataList.java, generated from it with `flatc --java`; and build.gradle, which names flatbuffers-java 1.12.0."
+        },
+        {
+          "url": "https://android.googlesource.com/platform/frameworks/support/+/789529501d7ead1d34316fbeed979ef15ae509da/emoji2/emoji2/build.gradle?format=TEXT",
+          "file": "androidx-emoji2-flatbuffer/emoji2-build.gradle.b64",
+          "what": "The build file of AndroidX Emoji2 (Apache-2.0). BundleInsideHelper.Relocation shows how com.google.flatbuffers and androidx.text.emoji.flatbuffer become androidx.emoji2.text.flatbuffer."
+        }
+      ],
+      "evidence": "emoji2-1.3.0.aar!/libs/repackaged.jar: the same 45 runtime classes as flatbuffers-java-1.12.0.jar, Constants.FLATBUFFERS_1_12_0(); emoji-compat-flatbuffers/build.gradle (platform/external/noto-fonts, androidx-main) depends on com.google.flatbuffers:flatbuffers-java:1.12.0; emoji2/build.gradle relocates both packages. LICENSE.txt of google/flatbuffers v1.12.0 is the Apache-2.0 text."
     },
     {
       "id": "androidx-exifinterface",
@@ -1366,13 +1417,13 @@
     {
       "id": "guava-public-suffix-list",
       "name": "Public Suffix List (in Guava)",
-      "version": null,
+      "version": "snapshot of 25 July 2026 (commit e1b8015)",
       "kind": "library",
       "inApp": true,
       "modules": [],
       "files": [],
       "url": "https://publicsuffix.org/",
-      "sourceUrl": "https://github.com/google/guava/tree/v33.7.2/android/guava/src/com/google/thirdparty/publicsuffix",
+      "sourceUrl": "https://github.com/publicsuffix/list/blob/e1b8015c3b2f0f4f8c18659c2480fc1a22c07b20/public_suffix_list.dat",
       "copyright": [
         "Public Suffix List, by the Mozilla Foundation and the publicsuffix.org contributors"
       ],
@@ -1386,9 +1437,17 @@
       ],
       "licenseNote": "Guava includes the Mozilla Public Suffix List, as generated data in com.google.thirdparty.publicsuffix. Guava's own code around it is under the Apache License 2.0.",
       "notices": [],
-      "modified": null,
-      "obligations": "Source form of the list: https://publicsuffix.org/list/public_suffix_list.dat. The generated Java source that Guava ships is in Guava's sources jar, part of each release's third-party source archive.",
-      "evidence": "guava-33.7.2-android-sources.jar: com/google/thirdparty/publicsuffix/{PublicSuffixPatterns,PublicSuffixTrie,PublicSuffixType}.java; com/google/common/net/InternetDomainName.java javadoc; old R8 mapping app/build/outputs/mapping/release/mapping.txt (2 classes of com.google.thirdparty kept).\nlicenseNote: com.google.thirdparty.publicsuffix.PublicSuffixPatterns is a GENERATED file ('// GENERATED FILE - DO NOT EDIT') holding the Mozilla Public Suffix List as string tables; Guava labels the Java file 'Copyright (C) 2008 The Guava Authors' / Apache-2.0 and never mentions the MPL, but the list itself (publicsuffix.org, public_suffix_list.dat) is published under MPL-2.0 ('This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0'). Guava's InternetDomainName javadoc names it as 'the Mozilla Foundation's Public Suffix List (PSL)'. The PSL file has no copyright line (its header is only the MPL-2.0 notice), so 'copyright' is empty; credit it as 'Public Suffix List, Mozilla Foundation / publicsuffix.org contributors'. The PSL snapshot date used by Guava 33.7.2 is not recorded in the jar.\nobligations: MPL-2.0 (file-level weak copyleft) §3.2: when distributing in executable form, tell recipients how they can obtain the Source Code Form (e.g. link to https://publicsuffix.org/list/public_suffix_list.dat and to guava-33.7.2-android-sources.jar / the Guava tag) and that it is available under MPL-2.0; include the MPL-2.0 text. If the app ever modifies these files, the modifications must stay MPL-2.0."
+      "modified": "Changed by the Guava project: turned into Java string tables, with the xn-- spelling of names that aren't ASCII added, and three older rules kept (pp.ni, pramerica, wolterskluwer).",
+      "obligations": "Source code: this version of the list (public_suffix_list.dat) and the Java source that Guava generated from it (in Guava's sources jar) are in every release's third-party source archive.",
+      "evidence": "guava-33.7.2-android-sources.jar: com/google/thirdparty/publicsuffix/{PublicSuffixPatterns,PublicSuffixTrie,PublicSuffixType}.java; com/google/common/net/InternetDomainName.java javadoc; old R8 mapping app/build/outputs/mapping/release/mapping.txt (2 classes of com.google.thirdparty kept).\nlicenseNote: com.google.thirdparty.publicsuffix.PublicSuffixPatterns is a GENERATED file ('// GENERATED FILE - DO NOT EDIT') holding the Mozilla Public Suffix List as string tables; Guava labels the Java file 'Copyright (C) 2008 The Guava Authors' / Apache-2.0 and never mentions the MPL, but the list itself (publicsuffix.org, public_suffix_list.dat) is published under MPL-2.0 ('This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0'). Guava's InternetDomainName javadoc names it as 'the Mozilla Foundation's Public Suffix List (PSL)'. The PSL file has no copyright line (its header is only the MPL-2.0 notice), so 'copyright' is empty; credit it as 'Public Suffix List, Mozilla Foundation / publicsuffix.org contributors'. The snapshot is not recorded in the jar; it was found by decoding PublicSuffixPatterns.TRIE of guava-33.7.2-android.jar (10,701 rules with their type) and comparing it with every commit of publicsuffix/list from June 2024 to September 2026: only e1b8015c (2026-07-25) leaves no difference but the additions named under modified. Repeat this when Guava is updated.\nobligations: MPL-2.0 (file-level weak copyleft) §3.2: when distributing in executable form, tell recipients how they can obtain the Source Code Form (e.g. link to https://publicsuffix.org/list/public_suffix_list.dat and to guava-33.7.2-android-sources.jar / the Guava tag) and that it is available under MPL-2.0; include the MPL-2.0 text. If the app ever modifies these files, the modifications must stay MPL-2.0.",
+      "sourceArchives": [
+        {
+          "url": "https://raw.githubusercontent.com/publicsuffix/list/e1b8015c3b2f0f4f8c18659c2480fc1a22c07b20/public_suffix_list.dat",
+          "file": "public-suffix-list/public_suffix_list-e1b8015.dat",
+          "sha256": "fe6adc7fb8014f57d28d69b18d0aa3e581efb432544922e12131a5d4a87bd954",
+          "what": "The Public Suffix List (MPL-2.0) that com.google.thirdparty.publicsuffix.PublicSuffixPatterns in Guava 33.7.2 was generated from. Guava's table equals this file plus the xn-- (punycode) spelling of every rule with other than ASCII letters, plus the rules pp.ni, pramerica and wolterskluwer."
+        }
+      ]
     },
     {
       "id": "gson",
@@ -1746,7 +1805,7 @@
           "textSource": "https://www.apache.org/licenses/LICENSE-2.0.txt"
         }
       ],
-      "licenseNote": "jadx also contains code and data from the Android Open Source Project, Apktool and Apache Xerces (XMLChar), all under the Apache License 2.0.",
+      "licenseNote": "jadx also contains code and data from the Android Open Source Project, Apktool and Apache Xerces (XMLChar), all under the Apache License 2.0. Its list of top-level domains is data from IANA (https://data.iana.org/TLD/tlds-alpha-by-domain.txt, version 2024102400).",
       "notices": [
         {
           "name": "NOTICE",
@@ -2037,7 +2096,15 @@
       "notices": [],
       "modified": null,
       "obligations": null,
-      "evidence": "antlr-2.7.7.pom; LICENSE.txt in antlr-2.7.7.tar.gz from antlr2.org.\nlicenseNote: The POM says 'BSD License' (http://www.antlr.org/license.html) but the 2.7.7 distribution's LICENSE.txt places ANTLR 2 in the public domain and asks for credit. Dependency of StringTemplate 3. No -sources.jar on Maven Central.\nobligations: No legal requirement; the authors ask that credit be given ('we ask that credit is given to us for developing ANTLR')."
+      "evidence": "antlr-2.7.7.pom; LICENSE.txt in antlr-2.7.7.tar.gz from antlr2.org.\nlicenseNote: The POM says 'BSD License' (http://www.antlr.org/license.html) but the 2.7.7 distribution's LICENSE.txt places ANTLR 2 in the public domain and asks for credit. Dependency of StringTemplate 3. No -sources.jar on Maven Central.\nobligations: No legal requirement; the authors ask that credit be given ('we ask that credit is given to us for developing ANTLR').",
+      "sourceArchives": [
+        {
+          "url": "https://www.antlr2.org/download/antlr-2.7.7.tar.gz",
+          "file": "antlr-2.7.7.tar.gz",
+          "sha256": "853aeb021aef7586bda29e74a6b03006bcb565a755c86b66032d8ec31b67dbb9",
+          "what": "ANTLR 2.7.7, complete source (public domain)."
+        }
+      ]
     },
     {
       "id": "glide",
@@ -2252,20 +2319,20 @@
           "sha256": "4cd2faa88ecb2450522fd4f0dcd11d6df878d7197b2276fb35532c50267f7a64"
         }
       ],
-      "evidence": "desugar_jdk_libs_nio-2.1.5.pom; `./gradlew -q :app:dependencies --configuration coreLibraryDesugaring -PskipRust=true` (desugar_jdk_libs_nio:2.1.5 -> desugar_jdk_libs_configuration_nio:2.1.5); HEAD checks on dl.google.com for -sources/-javadoc jars; GitHub commit history of VERSION_JDK11_NIO.txt; source tarball at 73170c345e6a compared with jar class list; old R8 mapping (j$.* classes).\nlicenseNote: Confirmed OpenJDK-derived: POM <licenses> = 'GNU General Public License, version 2, with the Classpath Exception'; 564 of the 570 matching source files carry a 'GNU General Public License version 2 only ... designates this particular file as subject to the \"Classpath\" exception' header (Oracle, or Google for the addon files). The jar (579 top-level classes: java.util/stream, java.time, java.nio.file, sun.nio.fs, desugar.sun.nio.fs, ...) is rewritten to the j$ package by L8 and compiled into the APK's dex (j$.time, j$.nio.file, j$.util.stream ... Mixed provenance inside: java.time files (≈70) also carry the ThreeTen BSD notice ('This file is available under and governed by the GNU General Public License version 2 only ... However, the following notice accompanied the original version of this file'), so that BSD notice is reproduced; java.util.concurrent files are JSR-166 public domain (CC0, no obligation); libcore/* files (MimeMap, annotations) are AOSP Apache-2.0; desugar.sun.nio.fs.* are 'Copyright (c) 2020/2021/2023 Google LLC' under GPL-2.0+Classpath-exception. Google Maven does NOT publish a -sources.jar or -javadoc.jar for desugar_jdk_libs_nio 2.1.5 (nor for desugar_jdk_libs / _minimal / _configuration_nio 2.1.5, nor earlier desugar_jdk_libs versions; all HTTP 404 on dl.google.com, artifact absent from Maven Central). The upstream repository has no 2.x tags (latest tag 1.1.5); the matching source is commit 73170c345e6a ('Prepare for jdk-11 based desugared library version 2.1.5', 2025-02-14, VERSION_JDK11_NIO.txt = 2.1.5). Cross-check: 570 of the jar's 579 top-level classes have a same-path .java file at that commit; 9 do not (java.io.DesugarBufferedReader, java.io.DesugarFile, java.nio.channels.DesugarFileChannel, java.util.CollSer, java.util.DesugarArrays, java.util.DesugarCalendar, java.util.DesugarDate, java.util.DesugarGregorianCalendar, java.util.DesugarLinkedHashSet) - their source is not in the public repository at that commit (presumably generated or added by Google's internal build), which is a gap for 'complete corresponding source'. The plain com.android.tools:desugar_jdk_libs artifact is NOT used (the _nio variant is self-contained). ADDITIONAL_LICENSE_INFO is saved as the notice.\nobligations: COPYLEFT (GPL-2.0-only with Classpath Exception). The exception permits linking with the app's own code under any terms, but the desugared library itself stays GPL-2.0: distributing the APK requires (§3) accompanying it with the complete corresponding source of this library (or a written offer valid ≥3 years). A link to GitHub alone is weaker than the app hosting the source itself: mirror the source (e.g. the tarball https://codeload.github.com/google/desugar_jdk_libs/tar.gz/73170c345e6a762fc6a1f0301bb15218850023ef) next to the release, together with the build configuration (desugar_jdk_libs_configuration_nio 2.1.5 + AGP/L8 settings) and the license files. Also reproduce the ThreeTen BSD notice. The app's own GPL-3.0 source offer should cover this library explicitly."
+      "evidence": "desugar_jdk_libs_nio-2.1.5.pom; `./gradlew -q :app:dependencies --configuration coreLibraryDesugaring -PskipRust=true` (desugar_jdk_libs_nio:2.1.5 -> desugar_jdk_libs_configuration_nio:2.1.5); HEAD checks on dl.google.com for -sources/-javadoc jars; GitHub commit history of VERSION_JDK11_NIO.txt; source tarball at 73170c345e6a compared with jar class list; old R8 mapping (j$.* classes).\nlicenseNote: Confirmed OpenJDK-derived: POM <licenses> = 'GNU General Public License, version 2, with the Classpath Exception'; 564 of the 570 matching source files carry a 'GNU General Public License version 2 only ... designates this particular file as subject to the \"Classpath\" exception' header (Oracle, or Google for the addon files). The jar (579 top-level classes: java.util/stream, java.time, java.nio.file, sun.nio.fs, desugar.sun.nio.fs, ...) is rewritten to the j$ package by L8 and compiled into the APK's dex (j$.time, j$.nio.file, j$.util.stream ... Mixed provenance inside: java.time files (≈70) also carry the ThreeTen BSD notice ('This file is available under and governed by the GNU General Public License version 2 only ... However, the following notice accompanied the original version of this file'), so that BSD notice is reproduced; java.util.concurrent files are JSR-166 public domain (CC0, no obligation); libcore/* files (MimeMap, annotations) are AOSP Apache-2.0; desugar.sun.nio.fs.* are 'Copyright (c) 2020/2021/2023 Google LLC' under GPL-2.0+Classpath-exception. Google Maven does NOT publish a -sources.jar or -javadoc.jar for desugar_jdk_libs_nio 2.1.5 (nor for desugar_jdk_libs / _minimal / _configuration_nio 2.1.5, nor earlier desugar_jdk_libs versions; all HTTP 404 on dl.google.com, artifact absent from Maven Central). The upstream repository has no 2.x tags (latest tag 1.1.5); the matching source is commit 73170c345e6a ('Prepare for jdk-11 based desugared library version 2.1.5', 2025-02-14, VERSION_JDK11_NIO.txt = 2.1.5). Cross-check: 570 of the jar's 579 top-level classes have a same-path .java file at that commit; 9 do not (java.io.DesugarBufferedReader, java.io.DesugarFile, java.nio.channels.DesugarFileChannel, java.util.CollSer, java.util.DesugarArrays, java.util.DesugarCalendar, java.util.DesugarDate, java.util.DesugarGregorianCalendar, java.util.DesugarLinkedHashSet) - these are not missing: CollSer is declared in ImmutableCollections.java, and the build's own tool in the same archive, tools/java/com/google/devtools/build/android/DesugarSupportedApiClassGenerator.java, generates the Desugar* classes from the members marked @DesugarSupportedApi in File, BufferedReader, FileChannel, Arrays, Calendar, Date, GregorianCalendar and LinkedHashSet under jdk11/src/java.base (checked December 2026). The plain com.android.tools:desugar_jdk_libs artifact is NOT used (the _nio variant is self-contained). ADDITIONAL_LICENSE_INFO is saved as the notice.\nobligations: COPYLEFT (GPL-2.0-only with Classpath Exception). The exception permits linking with the app's own code under any terms, but the desugared library itself stays GPL-2.0: distributing the APK requires (§3) accompanying it with the complete corresponding source of this library (or a written offer valid ≥3 years). A link to GitHub alone is weaker than the app hosting the source itself: mirror the source (e.g. the tarball https://codeload.github.com/google/desugar_jdk_libs/tar.gz/73170c345e6a762fc6a1f0301bb15218850023ef) next to the release, together with the build configuration (desugar_jdk_libs_configuration_nio 2.1.5 + AGP/L8 settings) and the license files. Also reproduce the ThreeTen BSD notice. The app's own GPL-3.0 source offer should cover this library explicitly."
     },
     {
       "id": "desugar-jdk-libs-configuration",
-      "name": "D8/L8 configuration for desugar_jdk_libs (desugar_jdk_libs_configuration_nio)",
+      "name": "Conversion classes for the desugared JDK library (desugar_jdk_libs_configuration_nio)",
       "version": "2.1.5",
       "kind": "toolchain",
-      "inApp": false,
+      "inApp": true,
       "modules": [
         "com.android.tools:desugar_jdk_libs_configuration_nio"
       ],
       "files": [],
       "url": "https://r8.googlesource.com/r8",
-      "sourceUrl": "https://r8.googlesource.com/r8",
+      "sourceUrl": "https://r8.googlesource.com/r8/+/c331a820ddae7dea41f41a04375b784486d0f705/src/library_desugar/",
       "copyright": [
         "Copyright (c) 2016, the R8 project authors."
       ],
@@ -2277,11 +2344,18 @@
           "textSource": "desugar_jdk_libs_configuration_nio-2.1.5.jar!/LICENSE"
         }
       ],
-      "licenseNote": "Build-time configuration only; nothing from it is packaged in the app.",
+      "licenseNote": "Part of the R8 project. The build adds these classes to the app where it converts between the desugared JDK library and Android's own classes.",
       "notices": [],
       "modified": null,
       "obligations": null,
-      "evidence": "desugar_jdk_libs_configuration_nio-2.1.5.pom: BSD-3-Clause, url http://r8.googlesource.com/r8; jar contents.\nlicenseNote: Build-time only: the jar holds META-INF/desugar/d8/desugar.json and lint API lists that tell D8/L8 how to rewrite calls; it contains no classes and nothing from it is packaged in the APK. The exact R8 commit it was generated from is not identified (no tags for it in r8.googlesource.com)."
+      "evidence": "desugar_jdk_libs_configuration_nio-2.1.5.pom: BSD-3-Clause, url http://r8.googlesource.com/r8. The jar holds META-INF/desugar/d8/desugar.json, lint API lists and 29 conversion classes (java.time.TimeConversions, java.nio.file.PathApiFlips, java.adapter.HybridFileSystemProvider, ...); app/build/outputs/mapping/release/mapping.txt shows several of them in the APK (j$.nio.file.PathApiFlips*, j$.adapter.HybridFileSystemProvider, j$.util.OptionalConversions). Source: r8.googlesource.com/r8 commit c331a820 of 2025-02-24, 'Prepare for release of desugared library 2.1.5'.",
+      "sourceArchives": [
+        {
+          "url": "https://r8.googlesource.com/r8/+archive/c331a820ddae7dea41f41a04375b784486d0f705/src/library_desugar.tar.gz",
+          "file": "r8-library_desugar-c331a82.tar.gz",
+          "what": "The configuration and conversion classes of desugar_jdk_libs_configuration_nio 2.1.5 (R8 project, BSD 3-Clause) at the commit 'Prepare for release of desugared library 2.1.5'."
+        }
+      ]
     },
     {
       "id": "aapt2-revanced-build",
@@ -4216,6 +4290,12 @@
           "name": "GNU General Public License v3.0",
           "file": "licenses/GPL-3.0.txt",
           "textSource": "https://www.gnu.org/licenses/gpl-3.0.txt"
+        },
+        {
+          "spdx": "LGPL-2.1-or-later",
+          "name": "GNU Lesser General Public License v2.1",
+          "file": "licenses/LGPL-2.1.txt",
+          "textSource": "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt"
         }
       ],
       "licenseNote": "jchardet is available under the Mozilla Public License 1.1, the GNU GPL v2 or later, or the GNU LGPL v2.1 or later. Apk Repacker Revived uses it under the GNU GPL, in version 3 as the 'or later' allows. The jar is the unmodified chardet.jar of the jchardet 1.1 release.",
@@ -4263,7 +4343,15 @@
       ],
       "modified": null,
       "obligations": null,
-      "evidence": "SHA-256 0cc95b16... equals the GitHub release asset digest of REAndroid/ARSCLib V1.4.0 (published 2026-07-01); repository license Apache-2.0. Added in 6226d8a (2026-10-08). USED by AntiSplit (286 com.reandroid classes in the release dex).\nlicenseNote: ARSCLib's LICENSE is the Apache-2.0 text with the appendix filled in ('Copyright (C) 2022 github.com/REAndroid'). It bundles org.json renamed to com.reandroid.json (24 files headed 'Copyright (c) 2002 JSON.org (now \"Public Domain\")', see notices/arsclib-org-json-NOTICE.txt) and AOSP android.util/android.content.res stubs plus org.xmlpull.v1 and frameworks/ tables, which app/build.gradle strips before packaging. No NOTICE file.\nmodified: Jar unmodified; the arscLibJar Gradle task repackages it without frameworks/**, android/**, org/xmlpull/** and signature files."
+      "evidence": "SHA-256 0cc95b16... equals the GitHub release asset digest of REAndroid/ARSCLib V1.4.0 (published 2026-07-01); repository license Apache-2.0. Added in 6226d8a (2026-10-08). USED by AntiSplit (286 com.reandroid classes in the release dex).\nlicenseNote: ARSCLib's LICENSE is the Apache-2.0 text with the appendix filled in ('Copyright (C) 2022 github.com/REAndroid'). It bundles org.json renamed to com.reandroid.json (24 files headed 'Copyright (c) 2002 JSON.org (now \"Public Domain\")', see notices/arsclib-org-json-NOTICE.txt) and AOSP android.util/android.content.res stubs plus org.xmlpull.v1 and frameworks/ tables, which app/build.gradle strips before packaging. No NOTICE file.\nmodified: Jar unmodified; the arscLibJar Gradle task repackages it without frameworks/**, android/**, org/xmlpull/** and signature files.",
+      "sourceArchives": [
+        {
+          "url": "https://codeload.github.com/REAndroid/ARSCLib/tar.gz/refs/tags/V1.4.0",
+          "file": "ARSCLib-1.4.0.tar.gz",
+          "sha256": "55298c48e1e6559122c6aad9f72e9a590f8a183fac471186a2501248ecd9f98c",
+          "what": "REAndroid/ARSCLib at tag V1.4.0 (commit 8807c5f63a00028d57adbf6de86137afcee3d595, Apache-2.0): the complete source of app/libs/arsclib/ARSCLib-1.4.0.jar with its Gradle build."
+        }
+      ]
     },
     {
       "id": "apktool-brut-android-port",
@@ -4554,7 +4642,7 @@
         "vectormaster/src/main/java/com/sdsmdg/harjot/vectormaster/utilities/legacyparser/PathParser.java"
       ],
       "url": "https://source.android.com/",
-      "sourceUrl": "https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-8.1.0_r1/core/java/ (com/android/internal/util/ArrayUtils.java, GrowingArrayUtils.java, android/util/MathUtils.java, android/util/Base64.java, android/util/PathParser.java at 17e64ffd) and platform/libcore luni/src/main/java/libcore/util/EmptyArray.java",
+      "sourceUrl": "https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-8.1.0_r1/core/java/",
       "copyright": [
         "Copyright (C) 2006 The Android Open Source Project",
         "Copyright (C) 2009 The Android Open Source Project",
@@ -4573,7 +4661,7 @@
       "notices": [],
       "modified": "Trimmed; ArrayUtils, GrowingArrayUtils, MathUtils and EmptyArray converted to Kotlin.",
       "obligations": null,
-      "evidence": "Comparison with aosp-mirror/platform_frameworks_base@android-8.1.0_r1 and platform/libcore@android-8.1.0_r1; PathParser comment with the googlesource link; Base64.java header.\nlicenseNote: ArrayUtils (AOSP 2006), MathUtils (2009), GrowingArrayUtils (2014) and EmptyArray (libcore, 2010) reached this repo through Tran Le Duy's lib-n-ide, where the AOSP Apache-2.0 header was replaced by his own GPL-3.0 header (EmptyArray: 'Created by jecelyin'); the AOSP origin was confirmed by comparison (84-97% identical). Base64.java keeps its AOSP header. VectorMaster's legacyparser/PathParser.java says in a comment that it was extracted from android.util.PathParser (AOSP 2014) but carries no header. Apache-2.0 applies to the AOSP parts; Tran Le Duy's GPL-3.0 header covers only his changes.\nobligations: Apache-2.0: keep the licence text and the copyright/attribution notices in the source files (4(c)); modified files must carry a notice that they were changed (4(b)); ship the licence with the APK. The AOSP copyright lines are missing from ArrayUtils.kt, GrowingArrayUtils.kt, MathUtils.kt, EmptyArray.kt and legacyparser/PathParser.java: restore them.\nmodified: Copied and trimmed; the four editor utilities converted to Kotlin."
+      "evidence": "Comparison with aosp-mirror/platform_frameworks_base@android-8.1.0_r1 and platform/libcore@android-8.1.0_r1; PathParser comment with the googlesource link; Base64.java header.\nlicenseNote: ArrayUtils (AOSP 2006), MathUtils (2009), GrowingArrayUtils (2014) and EmptyArray (libcore, 2010) reached this repo through Tran Le Duy's lib-n-ide, where the AOSP Apache-2.0 header was replaced by his own GPL-3.0 header (EmptyArray: 'Created by jecelyin'); the AOSP origin was confirmed by comparison (84-97% identical). Base64.java keeps its AOSP header. VectorMaster's legacyparser/PathParser.java says in a comment that it was extracted from android.util.PathParser (AOSP 2014) but carries no header. Apache-2.0 applies to the AOSP parts; Tran Le Duy's GPL-3.0 header covers only his changes.\nobligations: Apache-2.0: keep the licence text and the copyright/attribution notices in the source files (4(c)); modified files must carry a notice that they were changed (4(b)); ship the licence with the APK. The AOSP copyright lines are missing from ArrayUtils.kt, GrowingArrayUtils.kt, MathUtils.kt, EmptyArray.kt and legacyparser/PathParser.java: restore them.\nmodified: Copied and trimmed; the four editor utilities converted to Kotlin.\nsourceUrl: files com/android/internal/util/ArrayUtils.java, GrowingArrayUtils.java, android/util/MathUtils.java, android/util/Base64.java, android/util/PathParser.java (the last at 17e64ffd), and platform/libcore luni/src/main/java/libcore/util/EmptyArray.java."
     },
     {
       "id": "jedit-integerarray",
@@ -4701,7 +4789,7 @@
         "app/src/main/java/com/riyadm/apkrepacker/ui/imageviewer/ViewPagerTransformers.kt"
       ],
       "url": "https://github.com/zhanghai/MaterialFiles",
-      "sourceUrl": "https://github.com/zhanghai/MaterialFiles/tree/4b14cefb59 (2019-12 Java sources)",
+      "sourceUrl": "https://github.com/zhanghai/MaterialFiles/tree/4b14cefb59",
       "copyright": [
         "Copyright (c) 2019 Hai Zhang <dreaming.in.code.zh@gmail.com>",
         "Copyright (C) 2018 Hai Zhang"
@@ -4718,7 +4806,7 @@
       "notices": [],
       "modified": "Converted to Kotlin, moved to ViewPager2 and reworked.",
       "obligations": null,
-      "evidence": "IntentPathUtils header; line comparison of upstream e2e0496 Java files with zhanghai/MaterialFiles@4b14cefb59 (ViewPagerTransformers 100%, FixIllegalArgumentExceptionViewPager 94%, ViewPagerAdapter 93%, IntentPathUtils 90%, ImageViewerAdapter 54%).\nlicenseNote: Material Files is GPL-3.0-or-later (LICENSE + README 'Copyright (C) 2018 Hai Zhang'); its per-file headers read 'Copyright (c) 2019 Hai Zhang <...> All Rights Reserved.' which is the author's standard header in a GPL-3.0 repository. IntentPathUtils keeps that header; the image-viewer files (MaterialFiles viewer/image/ImageViewerActivity/Adapter/Fragment, ui/ViewPagerAdapter, ui/ViewPagerTransformers, ui/FixIllegalArgumentExceptionViewPager in 2019) were copied by MrIkso with the header removed (upstream ApkRepacker versions 54-100% identical to Material Files 4b14cefb59). ViewPagerTransformers is in turn the Android developer-guide 'screen slide' sample (Apache-2.0).\nobligations: GPL: covered by the app's own GPL-3.0 source offer (complete corresponding source of each release); keep the existing copyright/licence notices intact (GPL-3.0 s.4) and mark the files as modified with a date (GPL-3.0 s.5(a)). Restore Hai Zhang's copyright header on the five image-viewer files.\nmodified: Copied by MrIkso (2020) with headers removed; converted to Kotlin, moved to ViewPager2 and reworked by riyadmondol2006 (2026)."
+      "evidence": "IntentPathUtils header; line comparison of upstream e2e0496 Java files with zhanghai/MaterialFiles@4b14cefb59 (ViewPagerTransformers 100%, FixIllegalArgumentExceptionViewPager 94%, ViewPagerAdapter 93%, IntentPathUtils 90%, ImageViewerAdapter 54%).\nlicenseNote: Material Files is GPL-3.0-or-later (LICENSE + README 'Copyright (C) 2018 Hai Zhang'); its per-file headers read 'Copyright (c) 2019 Hai Zhang <...> All Rights Reserved.' which is the author's standard header in a GPL-3.0 repository. IntentPathUtils keeps that header; the image-viewer files (MaterialFiles viewer/image/ImageViewerActivity/Adapter/Fragment, ui/ViewPagerAdapter, ui/ViewPagerTransformers, ui/FixIllegalArgumentExceptionViewPager in 2019) were copied by MrIkso with the header removed (upstream ApkRepacker versions 54-100% identical to Material Files 4b14cefb59). ViewPagerTransformers is in turn the Android developer-guide 'screen slide' sample (Apache-2.0).\nobligations: GPL: covered by the app's own GPL-3.0 source offer (complete corresponding source of each release); keep the existing copyright/licence notices intact (GPL-3.0 s.4) and mark the files as modified with a date (GPL-3.0 s.5(a)). Restore Hai Zhang's copyright header on the five image-viewer files.\nmodified: Copied by MrIkso (2020) with headers removed; converted to Kotlin, moved to ViewPager2 and reworked by riyadmondol2006 (2026).\nsourceUrl: the Java sources of December 2019."
     },
     {
       "id": "androidfastscroll-sample",
@@ -4911,7 +4999,7 @@
         "codeeditor/src/main/java/com/riyadm/codeeditor/view/autocomplete/**"
       ],
       "url": "https://sourceforge.net/projects/textwarrior/",
-      "sourceUrl": "https://github.com/MrIkso/CodeEditor/tree/a807a1459eae6a94b84c5687584677ae9eac8013 (MrIkso's GPL-3.0 copy; earlier: nirenr/AndroLua_pro@abe5c25 app/src/main/java/com/myopicmobile/textwarrior)",
+      "sourceUrl": "https://github.com/MrIkso/CodeEditor/tree/a807a1459eae6a94b84c5687584677ae9eac8013",
       "copyright": [
         "Copyright (c) 2011 Tah Wei Hoon.",
         "Copyright (c) 2013 Tah Wei Hoon.",
@@ -4932,7 +5020,7 @@
           "textSource": "https://raw.githubusercontent.com/nirenr/AndroLua_pro/abe5c25148a60ee44ddcccc212db6b96e836c793/LICENSE.txt"
         }
       ],
-      "licenseNote": "Combines TextWarrior (Apache License 2.0) and AndroLua+ (MIT License).",
+      "licenseNote": "Combines TextWarrior (Apache License 2.0) and AndroLua+ (MIT License). It came here through CodeEditor by MrIkso (GNU GPL v3), which took it from AndroLua+ (https://github.com/nirenr/AndroLua_pro).",
       "notices": [],
       "modified": "Moved to another package and changed (span shifting, search, undo, word wrap, rendering).",
       "obligations": null,
@@ -5190,7 +5278,7 @@
       "files": [
         "lib-n-ide/src/main/java/com/commonsware/cwac/pager/v4/ArrayPagerAdapter.java"
       ],
-      "url": "https://github.com/commonsguy/cwac-pager",
+      "url": "https://github.com/luisdelarosa/cwac-pager",
       "sourceUrl": null,
       "copyright": [
         "Copyright (C) 2011 The Android Open Source Project",
@@ -5204,7 +5292,7 @@
           "textSource": "https://www.apache.org/licenses/LICENSE-2.0.txt"
         }
       ],
-      "licenseNote": null,
+      "licenseNote": "The original repository, commonsguy/cwac-pager, no longer exists; the link leads to a copy of it.",
       "notices": [],
       "modified": null,
       "obligations": null,
@@ -5228,8 +5316,7 @@
         "Copyright (C) 2012 Peter C. Chapin (pchapin@sf)",
         "Copyright (C) 2012 Chris Sullins, based on javascript mode by Andre Kaplan",
         "Copyright (C) 2003 Ryan Grove",
-        "Copyright (C) 2007-2012 Uwe Stöhr (donovaly@users.sourceforge.net)",
-        "Copyright (C) 2016 Jecelyin Peng <jecelyin@gmail.com>"
+        "Copyright (C) 2007-2012 Uwe Stöhr (donovaly@users.sourceforge.net)"
       ],
       "licenses": [
         {
@@ -5243,7 +5330,7 @@
       "notices": [],
       "modified": null,
       "obligations": null,
-      "evidence": "cmp against sparse clone of jecelyin/920-text-editor-v2@6ecce5d tools/assets (218/218 identical) and jEdit-editor/jEdit mirror (tags v5.1.0-v5.4.0, modes/ and org/gjt/sp/jedit/syntax/xmode.dtd); jEdit doc/README.txt licence section (https://raw.githubusercontent.com/jEdit-editor/jEdit/master/doc/README.txt); headers grep.\nlicenseNote: jEdit README (doc/README.txt): 'jEdit is free software, and you are welcome to redistribute and modify it under the terms of the GNU General Public License (either version 2 or any later version).' Mode files with explicit headers (ada.xml, dart.xml, nsis2.xml: GPL-2.0-or-later; haxe.xml: GPL 'version 2 of the License, or any later version') agree; most modes only name their authors in comments (e.g. 'x86 Assembly mode by Kristian Ovaska'). GPL-2.0-or-later is compatible with GPL-3.0. Exceptions / uncertain: (1) autohotkey.xml is a community mode ('19.03.2005 - A. Gleichmann ... based on the JEdit batch.xml mode') not in the jEdit distribution, on which 920 Text Editor put a 'Copyright (C) 2016 Jecelyin Peng' Apache-2.0 header - actual licence of the original content unclear; (2) r.xml ('written by José Cláudio Faria (Tinn-R team) based on a file from Tobias Elze, that was based on a file from Zed A. Shaw') is not part of jEdit releases and states no licence; (3) smali.xml was added by MrIkso (2020-03-09, no header) and is assembly_x86.xml (Kristian Ovaska, jEdit, GPL-2.0-or-later) with the keyword list replaced by smali opcodes - a GPL derivative. Not shipped in the app, so none of these blocks anything.\nobligations: GPL-2.0-or-later: source availability (they are source files in the repo); keep author comments/headers. Not shipped in the APK.\nmodified: 216 syntax files + xmode.dtd are byte-identical to 920 Text Editor tools/assets (commit 6ecce5d) and to tranleduy2000/c_cpp_compiler lib-n-ide; compared with jEdit 5.3.0 modes/ they have jEdit modeline comments and trailing whitespace removed, svn $Id$ keywords expanded and '-' in file names replaced by '_' (56 files are identical to jEdit 5.3.0). xmode.dtd is identical to jEdit org/gjt/sp/jedit/syntax/xmode.dtd (5.3.0). smali.xml added in this repo (see licenseNote)."
+      "evidence": "cmp against sparse clone of jecelyin/920-text-editor-v2@6ecce5d tools/assets (218/218 identical) and jEdit-editor/jEdit mirror (tags v5.1.0-v5.4.0, modes/ and org/gjt/sp/jedit/syntax/xmode.dtd); jEdit doc/README.txt licence section (https://raw.githubusercontent.com/jEdit-editor/jEdit/master/doc/README.txt); headers grep.\nlicenseNote: jEdit README (doc/README.txt): 'jEdit is free software, and you are welcome to redistribute and modify it under the terms of the GNU General Public License (either version 2 or any later version).' Mode files with explicit headers (ada.xml, dart.xml, nsis2.xml: GPL-2.0-or-later; haxe.xml: GPL 'version 2 of the License, or any later version') agree; most modes only name their authors in comments (e.g. 'x86 Assembly mode by Kristian Ovaska'). GPL-2.0-or-later is compatible with GPL-3.0. Exceptions / uncertain: (1) autohotkey.xml and (2) r.xml were removed in December 2026: neither is part of jEdit, the first had an unclear and the second no license; (3) smali.xml was added by MrIkso (2020-03-09, no header) and is assembly_x86.xml (Kristian Ovaska, jEdit, GPL-2.0-or-later) with the keyword list replaced by smali opcodes - a GPL derivative. Not shipped in the app, so none of these blocks anything.\nobligations: GPL-2.0-or-later: source availability (they are source files in the repo); keep author comments/headers. Not shipped in the APK.\nmodified: 216 syntax files + xmode.dtd are byte-identical to 920 Text Editor tools/assets (commit 6ecce5d) and to tranleduy2000/c_cpp_compiler lib-n-ide; compared with jEdit 5.3.0 modes/ they have jEdit modeline comments and trailing whitespace removed, svn $Id$ keywords expanded and '-' in file names replaced by '_' (56 files are identical to jEdit 5.3.0). xmode.dtd is identical to jEdit org/gjt/sp/jedit/syntax/xmode.dtd (5.3.0). smali.xml added in this repo (see licenseNote)."
     },
     {
       "id": "920-text-editor-tools",
@@ -5519,7 +5606,7 @@
       ],
       "licenseNote": "The app's icons are Google's Material Symbols and Material Icons glyphs.",
       "notices": [],
-      "modified": null,
+      "modified": "Colours changed to follow the app's theme, and for some icons the size or the background; the shapes are unchanged.",
       "obligations": null,
       "evidence": "pathData of each file compared byte-for-byte with google/material-design-icons symbols/android/<name>/materialsymbols{rounded,outlined,sharp}/<name>_{24px,fill1_24px}.xml at master 10ecc147 (76 exact matches + 3 embedded glyphs), and the 24dp ic_m3_* files with android/<category>/<name>/materialicons*/black/res/drawable/*_24.xml (exact or geometry-equivalent); file comments in ic_m3_notif_*.xml, default_app_icon.xml and ic_folder_empty.xml name Material Symbols. Icons were added/replaced in commit e7cce08 (riyadmondol2006, 2026-10-08).\nlicenseNote: Upstream LICENSE is the bare Apache-2.0 text with no copyright line; the README says the icons are made available under Apache 2.0 and that attribution in the About screen is welcome but not required. Suggested credit: 'Material Icons and Material Symbols by Google'. 79 vectors are Material Symbols Rounded (viewport 960, weight 400, fill 0 unless noted); ic_directory is folder fill1; default_app_icon.xml and ic_folder_empty.xml embed a Material Symbols Rounded fill1 glyph ('android', 'folder_open') inside the project's own background shape; ic_m3_expand_more is an older Material Symbols Rounded revision of expand_more taken from the web SVG. The 15 ic_m3_* 24-viewport vectors are classic Material Icons (baseline; ic_m3_bug_report is the Round style); some use different path notation (H/V vs L) from Google's Android XML export but identical geometry.\nmodified: Converted/recoloured Android vector drawables (fillColor/tint attributes set for theming); path data unchanged. Per-file glyph names: REPORT.md, appendix A."
     },
@@ -5553,7 +5640,7 @@
       ],
       "licenseNote": "GitHub and Telegram are trademarks of their owners; their logos only mark links to those services.",
       "notices": [],
-      "modified": null,
+      "modified": "Colours changed to follow the app's theme, and for some icons the size or the background; the shapes are unchanged.",
       "obligations": null,
       "evidence": "ic_github.xml pathData identical to Templarian/MaterialDesign svg/github.svg (master); ic_telegram.xml pathData identical to @mdi/svg 5.9.55 svg/telegram.svg (cdn.jsdelivr.net). Both files exist unchanged (apart from colours) in upstream ApkRepacker commit e2e0496.\nlicenseNote: Pictogrammers' LICENSE states the icons are distributed under Apache 2.0 (or, for some redistributed icons, their respective licences) and has no copyright line; historic MDI releases credited Austin Andrews / the Pictogrammers group. Both glyphs are brand logos (GitHub 'Octocat' mark, Telegram paper-plane): the licence covers the drawing, not the trademarks, so use them only to link to the respective services (as AboutFragment/UpdateUi do) and follow GitHub's and Telegram's brand guidelines. The 'telegram' glyph was removed from MDI in 6.x, so the copy dates from MDI <= 5.9.55 (it was added by MrIkso in the original ApkRepacker).\nmodified: Path data unchanged; only fillColor/tint attributes changed for theming (riyadmondol2006, e7cce08)."
     },

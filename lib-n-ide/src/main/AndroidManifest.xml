@@ -1,4 +1,14 @@
 <!--
+  Apk Repacker Revived third-party notice:
+  Based on lib-n-ide, https://github.com/tranleduy2000/c_cpp_compiler
+  Copyright notices of that project:
+    Copyright (C) 2018 Tran Le Duy
+    Copyright (C) 2016 Jecelyin Peng
+  Licensed under the Apache License, Version 2.0. The complete license texts are in third_party/licenses/
+  and in the app under About > Licenses & legal notices. The changes are recorded in the git history of this repository.
+  Changed for ApkRepacker and Apk Repacker Revived: adapted to this app.
+-->
+<!--
   ~ Copyright 2018 Mr Duy
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");

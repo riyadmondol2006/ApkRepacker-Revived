@@ -392,6 +392,10 @@ abstract class GenerateThirdPartyNotices extends DefaultTask {
             }
             List<String> texts = ((c.licenses ?: []) as List<Map>).collect { it.file as String } + ((c.notices ?: []) as List<Map>).collect { it.file as String }
             texts.each { if (!new File(catalogRoot, it).isFile()) problems << "Entry ${c.id}: missing file third_party/$it".toString() }
+            // They are opened as they are by the app's Website and Source buttons.
+            ['url', 'sourceUrl'].each { key ->
+                if (c[key] && !((c[key] as String) ==~ /https?:\/\/[^\s()]+/)) problems << "Entry ${c.id}: \"$key\" is not a plain link: ${c[key]}".toString()
+            }
             ((c.files ?: []) as List<String>).each { pattern ->
                 if (!pattern.startsWith('build/') && !anyFileMatches(root, pattern)) {
                     problems << "Entry ${c.id}: \"files\" pattern $pattern matches nothing in the repository".toString()

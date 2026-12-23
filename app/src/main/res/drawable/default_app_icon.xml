@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols and Material Icons by Google, https://github.com/google/material-design-icons, Apache License 2.0 (third_party/licenses/Apache-2.0.txt). Changed for this app: colours, and for some icons the size or the background. -->
 <!-- Fallback app icon (brand colors on purpose: theme-independent, safe for Glide). Material Symbols Rounded "android" fill 1. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="96dp"
