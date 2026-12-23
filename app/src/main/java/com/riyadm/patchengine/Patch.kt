@@ -1,52 +1,11 @@
 package com.riyadm.patchengine
 
-class Patch {
-
-    @JvmField
-    var author: String? = null
-
-    @JvmField
-    var packagename: String? = null
-
-    @JvmField
-    var requiredEngine: Int = 0
-
-    @JvmField
-    var rules: MutableList<PatchRule> = ArrayList()
-
-    fun getAuthor(): String? {
-        return author
-    }
-
-    fun getRequiredEngine(): Int {
-        return requiredEngine
-    }
-
-    fun getPackageName(): String? {
-        return packagename
-    }
-
-    fun getRules(): MutableList<PatchRule> {
-        return rules
-    }
-
-    fun setAuthor(author: String?) {
-        this.author = author
-    }
-
-    fun setPackageName(packageName: String?) {
-        this.packagename = packageName
-    }
-
-    fun setRequiredEngine(requiredEngine: Int) {
-        this.requiredEngine = requiredEngine
-    }
-
-    fun setRule(rule: PatchRule) {
-        this.rules.add(rule)
-    }
-
-    companion object {
-        const val engineVersion = 2
-    }
-}
+/** A parsed patch.txt. */
+class Patch internal constructor(
+    val author: String?,
+    /** The app the patch was made for: a package name, `*` or `ALL`; null when patch.txt doesn't say. */
+    val packagename: String?,
+    /** The engine version the patch asks for, 0 when it doesn't. */
+    val requiredEngine: Int,
+    val rules: List<PatchRule>,
+)

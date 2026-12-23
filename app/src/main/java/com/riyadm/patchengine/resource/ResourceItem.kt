@@ -1,109 +1,74 @@
 package com.riyadm.patchengine.resource
 
-import org.w3c.dom.Element
-import org.w3c.dom.Node
+import org.xml.sax.Attributes
+import org.xml.sax.InputSource
 import org.xml.sax.SAXException
+import org.xml.sax.ext.DefaultHandler2
 import java.io.File
 import java.io.IOException
-import javax.xml.parsers.DocumentBuilderFactory
+import java.io.InputStream
+import java.io.StringReader
 import javax.xml.parsers.ParserConfigurationException
+import javax.xml.parsers.SAXParserFactory
 
-class ResourceItem(val type: String?, val name: String?, _id: Int) {
-
-    var id: Int = _id
-
-    override fun toString(): String {
-        return String.format(
-            "<public type=\"%s\" name=\"%s\" id=\"0x%s\" />",
-            this.type,
-            this.name,
-            Integer.toHexString(this.id)
-        )
-    }
+/** One `<public>` element of a res/values/public.xml: the [id] of a resource, 0 when it has no valid one. */
+data class ResourceItem(val type: String?, val name: String?, val id: Int) {
 
     companion object {
 
+        private val ID = Regex("0[xX]([0-9a-fA-F]{1,8})")
+
+        /** The entries of [file] in their order, or null when it is missing or not XML. */
         @JvmStatic
-        fun parseFrom(line: File?): List<ResourceItem>? {
-            /*int startPos = 0;
-            int endPos;
-            int startPos2 = 0;
-            int endPos2;
-            int startPos3 = 0;
-            int endPos3;
-            String type2 = null;
-            String name2 = null;
-            int id2 = -1;
-            int startPos4 = line.indexOf("type=\"");
-            if (!(startPos4 == -1 || (endPos = line.indexOf("\" ", startPos)) == -1)) {
-                type2 = line.substring(startPos, endPos);
-                int startPos5 = line.indexOf("name=\"");
-                if (!(startPos5 == -1 || (endPos2 = line.indexOf("\" ", startPos2)) == -1)) {
-                    name2 = line.substring(startPos2, endPos2);
-                    int startPos6 = line.indexOf("id=\"");
-                    if (!(startPos6 == -1 || (endPos3 = line.indexOf("\" ", startPos3)) == -1)) {
-                        id2 = string2Id(line.substring(startPos3, endPos3));
-                    }
-                }
-            }
-            if (type2 == null || name2 == null || id2 == -1) {
-                return null;
-            }*/
-            try {
-                val result: MutableList<ResourceItem> = ArrayList()
-                val builderFactory = DocumentBuilderFactory.newInstance()
-                val documentBuilder = builderFactory.newDocumentBuilder()
-                val doc = documentBuilder.parse(line)
-                doc.documentElement.normalize()
-                val nodeList = doc.getElementsByTagName("public")
-                for (i in 0 until nodeList.length) {
-                    val node = nodeList.item(i)
-                    if (node.nodeType == Node.ELEMENT_NODE) {
-                        val element = node as Element
-                        val type = element.getAttribute("type")
-                        val name = element.getAttribute("name")
-                        val id = element.getAttribute("id")
-                        result.add(ResourceItem(type, name, string2Id(id)))
-                    }
-                }
-                return result
-            } catch (e: IOException) {
-                e.printStackTrace()
-            } catch (e: SAXException) {
-                e.printStackTrace()
-            } catch (e: ParserConfigurationException) {
-                e.printStackTrace()
-            }
-            return null
+        fun parseFrom(file: File?): List<ResourceItem>? = try {
+            file?.inputStream()?.use(::parse)
+        } catch (_: IOException) {
+            null
         }
 
-        @JvmStatic
-        fun string2Id(str: String): Int {
-            var value = 0
-            if (str.length == 10) {
-                for (i in 2 until 10) {
-                    value = (value shl 4) or getVal(str[i])
-                }
+        /** The entries of a public.xml from anywhere, a patch included; null when it isn't XML. */
+        internal fun parse(input: InputStream): List<ResourceItem>? {
+            val collector = PublicCollector()
+            return try {
+                val parser = SAXParserFactory.newInstance().newSAXParser()
+                parser.setProperty("http://xml.org/sax/properties/lexical-handler", collector)
+                parser.parse(input, collector)
+                collector.items
+            } catch (_: SAXException) {
+                null
+            } catch (_: ParserConfigurationException) {
+                null
             }
-            return value
         }
 
+        /** The id as public.xml has it: `0x` and always eight lower-case digits. */
         @JvmStatic
-        fun id2String(id2: Int): String {
-            return "0x" + Integer.toHexString(id2)
+        fun id2String(id: Int): String = "0x" + Integer.toHexString(id).padStart(8, '0')
+
+        private fun idFrom(text: String?): Int =
+            text?.let(ID::matchEntire)?.groupValues?.get(1)?.toLong(radix = 16)?.toInt() ?: 0
+    }
+
+    /** Untrusted XML: a DOCTYPE, the way to external files and to entity bombs, makes the file invalid. */
+    private class PublicCollector : DefaultHandler2() {
+
+        val items = ArrayList<ResourceItem>()
+
+        override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes) {
+            // Which of the two names is filled in depends on the parser.
+            val element = if (qName.isNullOrEmpty()) localName else qName
+            if (element != "public") return
+            items += ResourceItem(
+                type = attributes.getValue("type").orEmpty(),
+                name = attributes.getValue("name").orEmpty(),
+                id = idFrom(attributes.getValue("id")),
+            )
         }
 
-        private fun getVal(c: Char): Int {
-            if (c >= '0' && c <= '9') {
-                return c - '0'
-            }
-            if (c >= 'a' && c <= 'f') {
-                return (c - 'a') + 10
-            }
-            if (c < 'A' || c > 'F') {
-                return 0
-            }
-            return (c - 'A') + 10
-        }
+        override fun startDTD(name: String?, publicId: String?, systemId: String?) =
+            throw SAXException("DOCTYPE is not allowed")
+
+        override fun resolveEntity(name: String?, publicId: String?, baseURI: String?, systemId: String?) =
+            InputSource(StringReader(""))
     }
 }

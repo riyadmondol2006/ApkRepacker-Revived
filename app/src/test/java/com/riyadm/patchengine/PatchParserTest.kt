@@ -36,16 +36,30 @@ class PatchParserTest {
 
     private fun parse(text: String, ctx: Ctx = Ctx()): Patch = PatchParser.parse(text.toByteArray().inputStream(), ctx)
 
-    @Suppress("UNCHECKED_CAST")
-    private fun field(rule: Any, name: String): Any? =
-        rule.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(rule)
+    /** Runs the rules of [patch] in order on a project with [files] and returns the project's files afterwards. */
+    private fun apply(patch: Patch, vararg files: Pair<String, String>): Map<String, String> {
+        val root = Files.createTempDirectory("pp").toFile()
+        val zipFile = Files.createTempFile("pp", ".zip").toFile()
+        try {
+            files.forEach { (path, text) -> File(root, path).writeText(text) }
+            ZipOutputStream(zipFile.outputStream()).use { it.putNextEntry(ZipEntry("patch.txt")); it.closeEntry() }
+            val helper = ProjectHelper().apply { mProject = root.path }
+            val ctx = Ctx(root.path)
+            ZipFile(zipFile).use { zip -> patch.rules.forEach { it.executeRule(helper, zip, ctx) } }
+            assertEquals(emptyList<String>(), ctx.errors)
+            return root.listFiles()!!.associate { it.name to it.readText() }
+        } finally {
+            root.deleteRecursively()
+            zipFile.delete()
+        }
+    }
 
     @Test
     fun bomCrlfAndSpaces() {
         val ctx = Ctx()
         val patch = parse(
             "\uFEFF[MIN_ENGINE_VER]\r\n 2 \r\n[AUTHOR]\r\nNai\r\n\r\nkhair\r\n[PACKAGE]\r\n\t* \r\n\r\n" +
-                "  [MATCH_REPLACE]\t\r\nTARGET:\r\n  smali*/*.smali \r\nMATCH:\r\n\r\n  a\\(b\\) \r\nREGEX:\r\n true\r\n" +
+                "  [MATCH_REPLACE]\t\r\nTARGET:\r\n  a.txt \r\nMATCH:\r\n\r\n  a\\(b\\) \r\nREGEX:\r\n true\r\n" +
                 "REPLACE:\r\n\tx\r\n  y  \r\n  [/MATCH_REPLACE]  \r\n",
             ctx,
         )
@@ -54,10 +68,8 @@ class PatchParserTest {
         assertEquals("Nai, khair", patch.author)
         assertEquals("*", patch.packagename)
         assertEquals(1, patch.rules.size)
-        val rule = patch.rules[0]
-        assertEquals(listOf("a\\(b\\)"), field(rule, "matches"))
-        assertEquals(listOf("\tx", "  y  "), field(rule, "replaces"))
-        assertEquals("smali*/*.smali", field(rule, "targetText"))
+        // The pattern and the target are trimmed, the replacement is not.
+        assertEquals(mapOf("a.txt" to "[\tx\n  y  ]", "b.txt" to "a(b)"), apply(patch, "a.txt" to "[a(b)]", "b.txt" to "a(b)"))
     }
 
     @Test
@@ -70,10 +82,8 @@ class PatchParserTest {
             ctx,
         )
         assertEquals(2, patch.rules.size)
-        assertEquals("a.xml", field(patch.rules[0], "targetText"))
-        assertEquals(listOf("bar"), field(patch.rules[0], "replaces"))
-        assertEquals("b.xml", field(patch.rules[1], "targetText"))
-        assertEquals(8, patch.rules[1].startLine)
+        assertEquals(listOf(1, 8), patch.rules.map { it.startLine })
+        assertEquals(mapOf("a.xml" to "bar", "b.xml" to "qux"), apply(patch, "a.xml" to "foo", "b.xml" to "baz"))
         // One for the missing end tag, one for [FOO] (its body is skipped quietly).
         assertEquals(ctx.errors.toString(), 2, ctx.errors.size)
         assertTrue(ctx.errors[0], ctx.errors[0].startsWith("8 missing [/MATCH_REPLACE]"))
@@ -102,17 +112,9 @@ class PatchParserTest {
 
     @Test
     fun plainReplaceKeepsTheRestOfTheFile() {
-        val root = Files.createTempDirectory("pp").toFile()
-        File(root, "a.xml").writeText("x\r\n\r\n  <a/>\r\n\r\n\t<b/>  \r\n\r\nz")
-        val ctx = Ctx(root.path)
-        val patch = parse("[MATCH_REPLACE]\nTARGET:\na.xml\nMATCH:\n<a/>\n\n<b/>\nREGEX:\nfalse\nREPLACE:\n<c/>\n[/MATCH_REPLACE]\n", ctx)
-        val helper = ProjectHelper().apply { mProject = root.path }
-        val zipFile = File(root, "p.zip")
-        ZipOutputStream(zipFile.outputStream()).use { it.putNextEntry(ZipEntry("patch.txt")); it.closeEntry() }
-        ZipFile(zipFile).use { patch.rules[0].executeRule(helper, it, ctx) }
-        assertEquals(emptyList<String>(), ctx.errors)
-        assertEquals("x\r\n\r\n<c/>\r\n\r\nz", File(root, "a.xml").readText())
-        root.deleteRecursively()
+        val patch = parse("[MATCH_REPLACE]\nTARGET:\na.xml\nMATCH:\n<a/>\n\n<b/>\nREGEX:\nfalse\nREPLACE:\n<c/>\n[/MATCH_REPLACE]\n")
+        val files = apply(patch, "a.xml" to "x\r\n\r\n  <a/>\r\n\r\n\t<b/>  \r\n\r\nz")
+        assertEquals(mapOf("a.xml" to "x\r\n\r\n<c/>\r\n\r\nz"), files)
     }
 
     @Test

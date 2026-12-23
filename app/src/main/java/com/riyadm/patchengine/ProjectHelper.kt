@@ -3,54 +3,40 @@ package com.riyadm.patchengine
 import android.content.Context
 import java.io.File
 
+/** The project a patch is applied to, as the host describes it. */
 class ProjectHelper {
 
-    @JvmField
+    /** The project folder. */
     var mProject: String? = null
 
-    @JvmField
+    /** The app's private files folder, with or without a trailing separator. */
     var mDataPath: String? = null
 
-    @JvmField
+    /** The APK the project was decoded from. */
     var mApkPath: String? = null
 
-    @JvmField
+    /** The package name of the app in the project. */
     var mApkPackage: String? = null
 
-    @JvmField
+    /** Where temporary files go. */
     var mCache: File? = null
 
-    @JvmField
+    /** Null in unit tests: only EXECUTE_DEX, the installed app's certificate and translated texts need it. */
     var mContext: Context? = null
 
-    @JvmField
+    /** Whether the project has smali code. */
     var mSmaliCliced: Boolean = false
 
-    fun getProjectPath(): String? {
-        return mProject
-    }
+    fun getProjectPath(): String? = mProject
 
-    fun getCacheDir(): File? {
-        return mCache
-    }
+    fun getApkPath(): String? = mApkPath
 
-    fun getContext(): Context? {
-        return mContext
-    }
-
-    fun smaliClicked(): Boolean {
-        return mSmaliCliced
-    }
-
-    fun getAppDataPath(): String? {
-        return mDataPath
-    }
-
-    fun getApkPath(): String? {
-        return mApkPath
-    }
-
-    fun getApkPackage(): String? {
-        return mApkPackage
+    /** A folder for temporary files that exists. */
+    internal fun tempFolder(): File {
+        val folder = mCache
+            ?: mDataPath?.takeIf { it.isNotEmpty() }?.let(::File)
+            ?: File(System.getProperty("java.io.tmpdir") ?: "/tmp")
+        folder.mkdirs()
+        return folder
     }
 }
