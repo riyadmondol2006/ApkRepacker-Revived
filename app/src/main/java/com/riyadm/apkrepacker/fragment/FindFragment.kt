@@ -7,6 +7,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.snackbar.Snackbar
 import com.riyadm.apkrepacker.R
@@ -14,12 +16,13 @@ import com.riyadm.apkrepacker.activity.CodeEditorActivity
 import com.riyadm.apkrepacker.databinding.FragmentFindListBinding
 import com.riyadm.apkrepacker.fragment.dialogs.bottomsheet.FindFileOptionDialogFragment
 import com.riyadm.apkrepacker.fragment.dialogs.bottomsheet.ReplaceInFileDialogFragment
+import com.riyadm.apkrepacker.fragment.dialogs.bottomsheet.ReplaceInFileDialogViewModel
 import com.riyadm.apkrepacker.model.SearchFinder
-import com.riyadm.apkrepacker.task.SearchFilesTask
-import com.riyadm.apkrepacker.task.SearchStringsTask
+import com.riyadm.apkrepacker.search.TextSearch
 import com.riyadm.apkrepacker.ui.filemanager.holder.FileHolder
 import com.riyadm.apkrepacker.ui.filemanager.holder.FileListViewHolder
 import com.riyadm.apkrepacker.ui.findresult.FoundStringsAdapter
+import com.riyadm.apkrepacker.ui.findresult.MatchRows
 import com.riyadm.apkrepacker.ui.findresult.ParentData
 import com.riyadm.apkrepacker.ui.findresult.ParentViewHolder
 import com.riyadm.apkrepacker.ui.findresult.files.SearchListAdapter
@@ -30,6 +33,12 @@ import com.riyadm.apkrepacker.utils.FileUtil
 import com.riyadm.apkrepacker.utils.FragmentUtils
 import com.riyadm.apkrepacker.utils.IntentUtils
 import com.riyadm.apkrepacker.utils.StringUtils
+import com.riyadm.apkrepacker.utils.common.DLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.zhanghai.android.fastscroll.FastScrollerBuilder
 import java.io.File
 
@@ -46,10 +55,12 @@ class FindFragment : Fragment(),
 
     private var mHolder: ParentViewHolder? = null
     private var searchText: String? = null
-    private var stringFiles: ArrayList<String>? = ArrayList()
+    private var stringFiles: List<File> = emptyList()
     private var selectedFile: File? = null
     private var filesAdapter: SearchListAdapter? = null
     private var stringsAdapter: FoundStringsAdapter? = null
+    private var searchJob: Job? = null
+    private val replaceViewModel: ReplaceInFileDialogViewModel by activityViewModels()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return FragmentFindListBinding.inflate(inflater, container, false).also { binding = it }.root
@@ -77,7 +88,7 @@ class FindFragment : Fragment(),
         super.onDestroyView()
     }
 
-    fun setResult(fileList: List<File>) {
+    private fun setResult(fileList: List<File>) {
         val b = binding ?: return
         b.actionFindReplace.springVisible(false)
         b.findCount(fileList.size)
@@ -96,8 +107,11 @@ class FindFragment : Fragment(),
         b.actionClear.springVisible(true)
     }
 
-    /** [note] (results not all shown) goes on a second line under the count. */
-    fun setStringResult(parentList: List<ParentData>, files: ArrayList<String>?, note: String? = null) {
+    /**
+     * [files] are all files with a match, also those past the shown results: that's what a replace
+     * works on. [note] (results not all shown) goes on a second line under the count.
+     */
+    private fun setStringResult(parentList: List<ParentData>, files: List<File>, note: String?) {
         val b = binding ?: return
         b.findCount(parentList.size)
         if (note != null) b.searchResultCount.append("\n" + note)
@@ -118,18 +132,14 @@ class FindFragment : Fragment(),
         b.actionFindReplace.springVisible(true)
     }
 
-    /** Shows the indeterminate wait while a search task runs. */
-    fun showProgress() {
+    /** Shows the indeterminate wait while a search runs. */
+    private fun showProgress() {
         binding?.findLoading?.let { overlay ->
             if (!overlay.isVisible) overlay.springIn(fromScale = 0.96f)
         }
     }
 
-    /** Searches are indeterminate; progress ticks from the tasks are ignored. */
-    @Suppress("UNUSED_PARAMETER")
-    fun updateProgress(vararg values: Int?) = Unit
-
-    fun hideProgress() {
+    private fun hideProgress() {
         binding?.findLoading?.let { overlay ->
             if (overlay.isVisible) overlay.springOut(toScale = 0.96f) { overlay.visibility = View.GONE }
         }
@@ -143,8 +153,10 @@ class FindFragment : Fragment(),
         binding?.findEmpty?.let { if (empty != it.isVisible) it.springVisible(empty) }
     }
 
-    private fun notifyNotFound() {
-        view?.let { Snackbar.make(it, R.string.find_not_found, Snackbar.LENGTH_SHORT).show() }
+    private fun notifyNotFound() = showMessage(R.string.find_not_found)
+
+    private fun showMessage(textRes: Int) {
+        view?.let { Snackbar.make(it, textRes, Snackbar.LENGTH_SHORT).show() }
     }
 
     private fun View.springVisible(visible: Boolean) {
@@ -162,7 +174,8 @@ class FindFragment : Fragment(),
     }
 
     private fun openReplaceInFiles() {
-        ReplaceInFileDialogFragment.newInstance(searchText, stringFiles).also {
+        replaceViewModel.files = stringFiles
+        ReplaceInFileDialogFragment.newInstanceForFiles(searchText).also {
             it.setItemClickListener(this)
             it.show(parentFragmentManager, ReplaceInFileDialogFragment.TAG)
         }
@@ -188,7 +201,7 @@ class FindFragment : Fragment(),
             R.id.open_in_editor -> openInEditor(file)
             R.id.copy_path -> StringUtils.setClipboard(requireContext(), file.absolutePath, true)
             R.id.replace_in_file -> {
-                ReplaceInFileDialogFragment.newInstance(searchText, file.absolutePath).also {
+                ReplaceInFileDialogFragment.newInstance(searchText, file).also {
                     it.setItemClickListener(this)
                     it.show(parentFragmentManager, ReplaceInFileDialogFragment.TAG)
                 }
@@ -237,16 +250,48 @@ class FindFragment : Fragment(),
         startActivity(Intent(requireContext(), CodeEditorActivity::class.java).putExtra("filePath", file.absolutePath))
     }
 
-    override fun onStartSearch(filesMode: Boolean, path: String?, searchText: String?, ext: ArrayList<String>?) {
-        this.searchText = searchText
-        if (filesMode) {
-            SearchFilesTask(requireContext(), this, SearchFinder()).apply {
-                setArguments(path, searchText, ArrayList(ext.orEmpty()))
-                execute()
-            }
-        } else {
-            SearchStringsTask(requireContext(), this).execute()
+    override fun onSearchFileNames(folder: File, query: String, extensions: List<String>) = startSearch {
+        val finder = SearchFinder().apply {
+            currentPath = folder
+            this.extensions = extensions
         }
+        withContext(Dispatchers.IO) { finder.query(query) }
+        searchText = query
+        setResult(finder.fileList)
+    }
+
+    override fun onSearchText(search: TextSearch) = startSearch {
+        val outcome = search.run(MAX_RESULTS)
+        val rows = MatchRows(requireContext())
+        val groups = withContext(Dispatchers.Default) { rows.groups(outcome.matches) }
+        val shown = outcome.matches.size
+        val note = if (outcome.total > shown) getString(R.string.search_results_capped, shown, outcome.total) else null
+        searchText = search.query.text
+        setStringResult(groups, outcome.files, note)
+    }
+
+    /** Runs [search], which also shows its result. A search that is still running is given up. */
+    private fun startSearch(search: suspend () -> Unit) {
+        searchJob?.cancel()
+        searchJob = viewLifecycleOwner.lifecycleScope.launch {
+            showProgress()
+            try {
+                search()
+            } catch (e: CancellationException) {
+                // The view is gone, or the next search has taken over together with the progress.
+                throw e
+            } catch (e: Exception) {
+                searchFailed(e)
+            } catch (e: OutOfMemoryError) {
+                searchFailed(e)
+            }
+            hideProgress()
+        }
+    }
+
+    private fun searchFailed(reason: Throwable) {
+        DLog.w(TAG, "Search failed", reason)
+        showMessage(R.string.error)
     }
 
     override fun onBackPressed() {
@@ -258,6 +303,11 @@ class FindFragment : Fragment(),
     }
 
     companion object {
+        private const val TAG = "FindFragment"
+
+        /** Matching lines shown at most; a search for a common word can find millions. */
+        private const val MAX_RESULTS = 5000
+
         @JvmStatic
         fun getInstance(): FindFragment = FindFragment()
     }

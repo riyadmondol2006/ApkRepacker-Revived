@@ -1,25 +1,15 @@
 package com.riyadm.apkrepacker.fragment.dialogs.bottomsheet
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import androidx.lifecycle.ViewModel
+import java.io.File
 
-/** Holds the search and replace text of the replace sheet across configuration changes. */
-class ReplaceInFileDialogViewModel(application: Application) : AndroidViewModel(application) {
+/**
+ * Hands the files of a search result to the replace sheet; scoped to the activity. There can be
+ * thousands, too many for the sheet's arguments: those are saved with the activity, which fails
+ * above 1 MB.
+ */
+class ReplaceInFileDialogViewModel : ViewModel() {
 
-    private val searchEditData = MutableStateFlow("")
-    private val replaceEditData = MutableStateFlow("")
-
-    fun setSearchEditData(data: String?) {
-        searchEditData.value = data.orEmpty()
-    }
-
-    fun setReplaceEditData(data: String?) {
-        replaceEditData.value = data.orEmpty()
-    }
-
-    fun getSearchEditData(): StateFlow<String> = searchEditData
-
-    fun getReplaceEditData(): StateFlow<String> = replaceEditData
+    /** Null after the process was restarted. */
+    var files: List<File>? = null
 }

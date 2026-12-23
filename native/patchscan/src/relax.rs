@@ -673,7 +673,7 @@ mod tests {
             .is_match(text.as_bytes())
     }
 
-    /// The find-in-files search: CASE_INSENSITIVE patterns, literal ones quoted as ExtGrep does,
+    /// The find-in-files search (TextQuery): CASE_INSENSITIVE patterns, literal ones quoted,
     /// whole words wrapped in `\b`.
     #[test]
     fn case_insensitive() {

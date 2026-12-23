@@ -16,12 +16,15 @@ import com.riyadm.apkrepacker.database.JsonDatabase
 import com.riyadm.apkrepacker.databinding.DialogTextInputEBinding
 import com.riyadm.apkrepacker.databinding.FragmentSearchSettingsBinding
 import com.riyadm.apkrepacker.filepicker.FilePickerDialog
+import com.riyadm.apkrepacker.search.TextQuery
+import com.riyadm.apkrepacker.search.TextSearch
 import com.riyadm.apkrepacker.ui.autocompleteeidttext.CustomAdapter
 import com.riyadm.apkrepacker.ui.motion.springIn
 import com.riyadm.apkrepacker.ui.preferences.PreferenceHelper
 import com.riyadm.apkrepacker.utils.ProjectUtils
 import com.riyadm.apkrepacker.utils.StringUtils
-import com.riyadm.apkrepacker.utils.grep.GrepBuilder
+import java.io.File
+import java.util.regex.PatternSyntaxException
 
 /** Search options: query, folder, mode (file names or text), match flags and extension filters. */
 class SearchSettingsFragment : Fragment() {
@@ -129,35 +132,30 @@ class SearchSettingsFragment : Fragment() {
         val query = b.searchText.text?.toString().orEmpty()
         val folder = b.path.text?.toString().orEmpty()
         val extensions = checkedExtensions()
-        if (query.isEmpty() && extMap.isEmpty() && folder.isEmpty()) {
+        // Without a query the file name search lists all files with the checked extensions.
+        if (query.isEmpty() && (!filesMode || (extMap.isEmpty() && folder.isEmpty()))) {
             showMessage(R.string.toast_error_empty_find)
             return
         }
+        val textQuery = if (filesMode) null else textQuery(query) ?: return
         StringUtils.hideKeyboard(this)
         prefs.ext = extMap
         rememberQuery(query, filesMode)
 
-        if (filesMode) {
-            listener?.let {
-                it.onStartSearch(true, folder, query, extensions)
-                parentFragmentManager.beginTransaction().remove(this).commit()
-            }
-        } else {
-            val grep = GrepBuilder.start().apply {
-                if (!matchCase) ignoreCase()
-                if (wholeWordsOnly) wordRegex()
-                setRegex(query, regex)
-                if (recursively) recurseDirectories()
-                setExeption(extensions)
-                // The folder field, like the file name search; the current folder when it's empty.
-                addFile(folder.ifEmpty { path })
-            }.build()
-            StringUtils.setGreap(grep)
-            listener?.let {
-                it.onStartSearch(false, folder, query, null)
-                parentFragmentManager.beginTransaction().remove(this).commit()
-            }
+        val root = File(folder.ifEmpty { ProjectUtils.getCurrentPath().orEmpty() }.ifEmpty { ProjectUtils.getProjectPath() })
+        listener?.let {
+            if (textQuery == null) it.onSearchFileNames(root, query, extensions)
+            else it.onSearchText(TextSearch(textQuery, root, extensions, recursively))
+            parentFragmentManager.beginTransaction().remove(this).commit()
         }
+    }
+
+    /** Null, with a message, if [text] is a bad regular expression. */
+    private fun textQuery(text: String): TextQuery? = try {
+        TextQuery(text, regex, matchCase, wholeWordsOnly)
+    } catch (e: PatternSyntaxException) {
+        showMessage(getString(R.string.batch_rename_bad_regex, e.description), Snackbar.LENGTH_LONG)
+        null
     }
 
     private fun rememberQuery(text: String, files: Boolean) {
@@ -235,8 +233,8 @@ class SearchSettingsFragment : Fragment() {
     }
 
     /** Syncs [extMap] with the chips and returns the checked extensions. */
-    private fun checkedExtensions(): ArrayList<String> {
-        val group = binding?.extGroup ?: return ArrayList()
+    private fun checkedExtensions(): List<String> {
+        val group = binding?.extGroup ?: return emptyList()
         val checked = ArrayList<String>()
         for (i in 0 until group.childCount) {
             val chip = group.getChildAt(i) as Chip
@@ -247,12 +245,17 @@ class SearchSettingsFragment : Fragment() {
         return checked
     }
 
-    private fun showMessage(textRes: Int, duration: Int = Snackbar.LENGTH_SHORT) {
-        view?.let { Snackbar.make(it, textRes, duration).setAnchorView(binding?.fabGoSearch).show() }
+    private fun showMessage(textRes: Int, duration: Int = Snackbar.LENGTH_SHORT) = showMessage(getString(textRes), duration)
+
+    private fun showMessage(text: String, duration: Int) {
+        view?.let { Snackbar.make(it, text, duration).setAnchorView(binding?.fabGoSearch).show() }
     }
 
-    fun interface ItemClickListener {
-        fun onStartSearch(mode: Boolean, path: String?, searchText: String?, ext: ArrayList<String>?)
+    interface ItemClickListener {
+        /** Find the files under [folder] whose name contains [query]. */
+        fun onSearchFileNames(folder: File, query: String, extensions: List<String>)
+
+        fun onSearchText(search: TextSearch)
     }
 
     companion object {

@@ -114,7 +114,7 @@ pub fn text_candidates(files: &[String], query: &TextQuery, threads: usize) -> V
 
 /// Images, archives, dex, native libraries, fonts and compiled Android XML, by their first bytes:
 /// the text search skips them (their bytes only ever gave garbage "matches"). Must stay the same
-/// as ExtGrep.isBinaryFormat, which applies the rule when this library isn't used.
+/// as isBinaryFormat in search/BinaryFormats.kt, which applies the rule when this library isn't used.
 pub fn is_binary_format(b: &[u8]) -> bool {
     b.starts_with(b"\x89PNG\r\n\x1a\n")
         || b.starts_with(b"\xff\xd8\xff")

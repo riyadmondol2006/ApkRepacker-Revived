@@ -5,19 +5,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
-import android.os.Bundle
 import android.view.inputmethod.InputMethodManager
 import androidx.fragment.app.Fragment
 import com.jecelyin.common.utils.UIUtils
 import com.riyadm.apkrepacker.R
-import com.riyadm.apkrepacker.utils.grep.ExtGrep
 
 object StringUtils {
-
-    @JvmField
-    var extGreps: ExtGrep? = null
-    @JvmField
-    var bundle: Bundle? = null
 
     @JvmStatic
     fun setClipboard(context: Context?, text: String?, showToast: Boolean) {
@@ -42,16 +35,6 @@ object StringUtils {
         if (clip.itemCount == 0) return null
         // Gets the clipboard as text.
         return clip.getItemAt(0).text
-    }
-
-    @JvmStatic
-    fun setGreap(extGrep: ExtGrep?) {
-        extGreps = extGrep
-    }
-
-    @JvmStatic
-    fun setBundle(value: Bundle?) {
-        bundle = value
     }
 
     @JvmStatic

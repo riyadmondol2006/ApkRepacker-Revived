@@ -8,7 +8,6 @@ import com.google.android.material.color.MaterialColors
 import com.riyadm.apkrepacker.R
 import com.riyadm.apkrepacker.ui.motion.MotionSpring
 import com.riyadm.apkrepacker.ui.motion.springTo
-import com.riyadm.apkrepacker.utils.ProjectUtils
 import com.thoughtbot.expandablerecyclerview.models.ExpandableGroup
 import com.thoughtbot.expandablerecyclerview.viewholders.GroupViewHolder
 
@@ -56,7 +55,7 @@ class ParentViewHolder(itemView: View, private val listener: ItemClickListener?)
         groupTitle = group.title
         title.text = group.title
         itemView.setOnLongClickListener {
-            listener?.onTitleClick(ProjectUtils.getProjectPath() + "/" + group.title, bindingAdapterPosition, this)
+            listener?.onTitleClick(MatchRows.pathOf(group.title), bindingAdapterPosition, this)
             true
         }
     }
